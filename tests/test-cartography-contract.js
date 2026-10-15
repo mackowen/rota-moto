@@ -6,6 +6,12 @@ assert.match(app,/L\.polyline\(coords,/u,'planned route overlay consumes provide
 assert.doesNotMatch(styles,/\.app\{[^}]*overflow-x:\s*clip/u,'app shell does not hide horizontal layout overflow');
 assert.match(app,/canonicalRouteSnapshots/u,'geometry is requested only for synchronized canonical route snapshots');
 assert.match(app,/routePreviewGeneration/u,'late route geometry responses cannot contaminate a newer preview');
+assert.match(styles,/\.leaflet-container svg\.leaflet-zoom-animated\{width:auto;height:auto;max-width:none;max-height:none\}/u,'Leaflet SVG geometry is protected from global icon sizing rules');
+assert.match(app,/function fitRoutePreviewOverview\(\)[\s\S]*points\.push\(\.\.\.routePreviewRoadPoints\)/u,'route overview bounds include loaded road geometry');
+assert.match(app,/points\.length\)\{pm\.fitBounds\(L\.latLngBounds\(points\),\{padding:\[35,35\],maxZoom:15,animate:false\}\)/u,'route overview avoids overlapping animated pans while geometry hydrates');
+assert.match(app,/pm\.fitBounds\(L\.latLngBounds\(points\),\{padding:\[35,35\],maxZoom:15,animate:false\}\);routePreviewLines\.forEach\(line=>line\.redraw\(\)\)/u,'route SVG is redrawn after a viewport fit so it uses the current Leaflet projection');
+assert.match(app,/status\.textContent=available\?[\s\S]*fitRoutePreviewOverview\(\)\}/u,'late geometry hydration refits the visible route with its confirmed origin and stops');
+assert.match(app,/const points=\[\.\.\.deliveryBounds,\.\.\.routePreviewRoadPoints\][\s\S]*if\(routePreviewOriginCoordinate\)points\.push\(routePreviewOriginCoordinate\)[\s\S]*maxZoom:15,animate:false/u,'route preview resize/render bounds retain road geometry and the confirmed origin');
 assert.match(app,/const canonicalRoadGeometryCache=new Map\(\)/u,'same Route revision reuses one authenticated geometry request');
 assert.match(app,/canonicalRoadGeometryCache\.get\(key\)/u,'route geometry cache key is canonical Route id plus revision');
 assert.doesNotMatch(app,/L\.polyline\(bounds,/u,'straight lines between delivery markers are never shown as roads');

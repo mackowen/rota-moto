@@ -192,6 +192,7 @@ button svg:not(.brandIcon){color:currentColor!important}
 
 /* O controle de visão geral fica longe dos controles nativos do Leaflet. */
 .routePreviewCard .mapStage .mapOverview{top:12px;left:auto;right:12px;bottom:auto}
+.leaflet-container svg.leaflet-zoom-animated{width:auto;height:auto;max-width:none;max-height:none}
 
 /* Controles Leaflet permanecem abaixo do cabeçalho do aplicativo ao rolar. */
 .top{isolation:isolate}
