@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const runtimeBundle=fs.readFileSync(path.join(__dirname,'../vendor/maplibre/rotamoto-map-runtime.js'),'utf8');
+assert(runtimeBundle.includes('_transitionEnd:function(t){Pe.Util.requestAnimFrame(function(){if(!this._map||!this._glMap)return;var e=this._map.getZoom()'),
+  'MapLibre Leaflet transition callback checks its map and renderer after asynchronous scheduling');
 
 function runtime({ webgl = false } = {}) {
   const timers = new Map();
