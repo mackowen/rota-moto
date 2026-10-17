@@ -56,6 +56,7 @@
   const panel = $('#rmIdentityPanel');
   const trigger = $('.rm-account-trigger');
   const applicationRoot = () => document.querySelector('#app') || document.querySelector('.app');
+  let mfaLocked = false;
   const appKind = document.currentScript?.dataset.app || 'restaurante';
   function updateTriggerLabel() {
     trigger.textContent = offlineMode ? 'Dados locais' : 'Conta';
@@ -65,6 +66,7 @@
   if (appKind !== 'restaurante') $('[data-admin]').remove();
   function message(error) { return codeMessages[error?.code] || (error?.network ? codeMessages.NETWORK : 'Não foi possível concluir. Revise os dados e tente novamente.'); }
   async function syncAfterAuthentication() {
+    if (mfaLocked) return;
     try {
       await window.RotaMotoSync?.restoreSession?.({ apiBase: API });
       await window.RotaMotoSync?.syncNow?.({ apiBase: API });
@@ -97,6 +99,7 @@
       .filter(element => !element.closest('[hidden]') && element.getClientRects().length > 0);
   }
   function setOpen(open) {
+    if (mfaLocked) open = true;
     if (open && panel.hidden) previousFocus = document.activeElement;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
@@ -109,7 +112,7 @@
   }
   panel.tabIndex = -1;
   panel.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { if (current || offlineMode) { event.preventDefault(); setOpen(false); } return; }
+    if (event.key === 'Escape') { if (mfaLocked) { event.preventDefault(); event.stopPropagation(); return; } if (current || offlineMode) { event.preventDefault(); setOpen(false); } return; }
     if (event.key !== 'Tab') return;
     const controls = visibleControls();
     if (!controls.length) { event.preventDefault(); panel.focus(); return; }
@@ -132,23 +135,32 @@
     if (inviteForm) inviteForm.hidden = !session?.permissions?.includes('members.invite');
     if (membersList) membersList.hidden = !session?.permissions?.includes('members.read');
     if (membersNote) membersNote.hidden = Boolean(session?.permissions?.includes('members.read'));
+    mfaLocked = Boolean(session && (session.mfaEnrollmentRequired || (session.mfaRequired && !session.mfaVerified)));
     const appRoot = applicationRoot();
-    if (appRoot) { appRoot.inert = !session && !offlineMode; appRoot.setAttribute('aria-hidden', String(!session && !offlineMode)); }
+    if (appRoot) { appRoot.inert = mfaLocked || (!session && !offlineMode); appRoot.setAttribute('aria-hidden', String(mfaLocked || (!session && !offlineMode))); }
+    document.body.dataset.mfaLocked = String(mfaLocked);
+    host.dataset.mfaLocked = String(mfaLocked);
     host.dataset.gated = String(!session && !offlineMode);
-    if (adminPanel) adminPanel.hidden = !(session && appKind === 'restaurante' && session.permissions?.includes('company.manage'));
-    trigger.hidden = false; placeTrigger(); updateTriggerLabel();
+    if (adminPanel) adminPanel.hidden = mfaLocked || !(session && appKind === 'restaurante' && session.permissions?.includes('company.manage'));
+    $('[data-close]').hidden = mfaLocked;
+    $('[data-accept-existing]').hidden = mfaLocked;
+    $('[data-switch]').hidden = mfaLocked;
+    $('[data-sync]').hidden = mfaLocked;
+    $('[data-offline]').hidden = mfaLocked || Boolean(session);
+    $('[data-recovery]').hidden = mfaLocked || Boolean(session);
+    $('[data-invitation]').hidden = mfaLocked || Boolean(session);
+    trigger.hidden = mfaLocked; placeTrigger(); updateTriggerLabel();
     if (session) {
       $('[data-user-email]').textContent = session.email;
       $('[data-company-id]').textContent = session.activeCompanyId;
       try { localStorage.setItem('rotaMoto.activeCompanyHint', session.activeCompanyId); } catch (_) {}
-      const mfaBox=$('[data-mfa]');mfaBox.hidden=!(session.mfaEnrollmentRequired||session.mfaConfigured);
+      const mfaBox=$('[data-mfa]');mfaBox.hidden=!(mfaLocked||session.mfaConfigured);
       $('[data-mfa-status]').textContent=session.mfaEnrollmentRequired?'Acesso limitado até confirmar o autenticador.':session.mfaConfigured?'Verificação em duas etapas configurada. A chave não pode ser consultada novamente.':'Verificação em duas etapas não configurada.';
-      $('[data-mfa-start]').hidden=!session.mfaEnrollmentRequired&&session.mfaConfigured;
+      $('[data-mfa-start]').hidden=!mfaLocked;
       $('[data-mfa-regenerate]').hidden=!(session.mfaConfigured&&session.mfaVerified&&session.permissions?.includes('company.manage'));
-      $('[data-sync]').hidden=Boolean(session.mfaEnrollmentRequired);
-      setStatus(session.mfaEnrollmentRequired?'Acesso limitado · configure a verificação em duas etapas':'Sessão ativa');
+      setStatus(mfaLocked?'Acesso bloqueado · configure e confirme a verificação em duas etapas':'Sessão ativa');
       $('[data-login-error]').textContent = '';
-      if (adminPanel && !adminPanel.hidden) loadAdmin().catch(error => { $('[data-admin-error]').textContent = message(error); });
+      if (!mfaLocked && adminPanel && !adminPanel.hidden) loadAdmin().catch(error => { $('[data-admin-error]').textContent = message(error); });
     } else {
       setStatus(offlineMode ? 'Sem conta do servidor · dados deste aparelho' : navigator.onLine === false ? 'Sem conexão · usando dados deste aparelho' : 'Entre para acessar sua conta.');
     }
@@ -314,7 +326,7 @@
   window.addEventListener('online', async () => { if (!current && !offlineMode) { const session = await restore(); if (session) await syncAfterAuthentication(); } else if (current) await syncAfterAuthentication(); });
   window.addEventListener('rotamoto:session-expired', expireSession);
   const initialAppRoot = applicationRoot(); if (initialAppRoot) { initialAppRoot.inert = true; initialAppRoot.setAttribute('aria-hidden', 'true'); }
-  host.dataset.gated = String(!offlineMode); trigger.hidden = false; updateTriggerLabel(); setOpen(!offlineMode); restore().then(async session => { if (session) { setOpen(false); await syncAfterAuthentication(); } });
+  host.dataset.gated = String(!offlineMode); trigger.hidden = false; updateTriggerLabel(); setOpen(!offlineMode); restore().then(async session => { if (session) { if (mfaLocked) setOpen(true); else { setOpen(false); await syncAfterAuthentication(); } } });
   const appRoot = applicationRoot();
   if (appRoot) new MutationObserver(placeTrigger).observe(appRoot, { childList: true, subtree: true });
   window.RotaMotoIdentity = Object.freeze({ restore, getSession: () => current, isOfflineMode: () => offlineMode });

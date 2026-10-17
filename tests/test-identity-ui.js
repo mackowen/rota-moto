@@ -38,6 +38,12 @@ assert.match(source, /placeTrigger\(\)/u, 'authenticated account access is attac
 assert.match(source,/const applicationRoot = \(\) => document\.querySelector\('#app'\) \|\| document\.querySelector\('\.app'\)/u,'identity gating and account placement resolve the Motoboy application root');
 assert.match(styles,/\.app \.rm-account-trigger--inline/u,'inline identity trigger styling also covers the Motoboy application root');
 assert.match(source, /app\.inert = open \|\| gated/u, 'opening the account dialog makes the background inert');
+assert.match(source, /mfaLocked = Boolean\(session && \(session\.mfaEnrollmentRequired \|\| \(session\.mfaRequired && !session\.mfaVerified\)\)\)/u,
+  'an enrollment-pending or unverified required-MFA session locks the application root');
+assert.match(source, /if \(mfaLocked\) open = true/u, 'closing the account dialog cannot dismiss mandatory MFA setup');
+assert.match(source, /if \(mfaLocked\) return;/u, 'background synchronization never starts before MFA confirmation');
+assert.match(source, /document\.querySelector\('#app'\) \|\| document\.querySelector\('\.app'\)/u,
+  'the gate targets the Motoboy application root on desktop and mobile');
 assert.match(appSource, /document\.addEventListener\('keydown',e=>\{const m=\$\('#modal'\)/u, 'operational modal traps keyboard focus and handles Escape');
 assert.match(appSource, /historyPeriod button[\s\S]{0,280}aria-pressed/u, 'history period toggles expose their selected state');
 assert.doesNotMatch(appSource, /function syncRaceFilterUI\(\)[\s\S]{0,260}aria-current/u, 'filters use pressed state instead of page-navigation semantics');
@@ -53,6 +59,8 @@ assert.equal(fs.existsSync(path.join(__dirname, '..', 'identity-ui.css')), true)
 assert.match(styles, /#rmIdentityRoot \[hidden\],[\s\S]*?display:\s*none\s*!important/u,
   'auth form and permission-gated controls honor the hidden state despite component display rules');
 assert.match(styles, /z-index:\s*2302/u, 'account dialog appears above fixed application navigation');
+assert.match(styles, /body\[data-mfa-locked="true"\] \.rm-identity-panel[\s\S]*?width:\s*100vw/u,
+  'the mandatory MFA dialog covers desktop and mobile viewports');
 assert.match(styles, /safe-area-inset-bottom/u, 'identity panel respects device safe areas');
 assert.match(styles, /prefers-reduced-motion:\s*reduce/u, 'identity panel respects reduced motion');
 console.log('identity UI and secure session client contract: OK');
