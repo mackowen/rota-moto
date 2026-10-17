@@ -56,6 +56,8 @@
   white-space: nowrap;
 }
 
+.rm-identity-panel [data-mfa-qr] { display:block; width:min(208px,72vw); height:auto; aspect-ratio:1; margin:12px auto; border:1px solid var(--rm-id-border,#dce3ec); image-rendering:pixelated; }
+[data-mfa-start-status]:empty { display:none; }
 .rm-identity-panel {
   position: fixed;
   inset-block: 0;

@@ -40,6 +40,11 @@ assert.match(styles,/\.app \.rm-account-trigger--inline/u,'inline identity trigg
 assert.match(source, /app\.inert = open \|\| gated/u, 'opening the account dialog makes the background inert');
 assert.match(source, /mfaLocked = Boolean\(session && \(session\.mfaEnrollmentRequired \|\| \(session\.mfaRequired && !session\.mfaVerified\)\)\)/u,
   'an enrollment-pending or unverified required-MFA session locks the application root');
+assert.match(source, /data-mfa-start-status role="alert" aria-live="assertive"/u, 'enrollment errors remain visible outside the hidden confirmation form');
+assert.match(source, /CSRF_INVALID: 'A sessão de segurança foi renovada/u, 'failed CSRF refresh has a clear visible recovery instruction');
+assert.match(source, /function renderMfaQr\(uri\)/u, 'Motoboy renders enrollment QR locally without exposing the otpauth URI in status text');
+assert.match(html, /qr-local\.js\?v=1[\s\S]*identity-ui\.js\?v=0245\.1/u, 'the local QR encoder and versioned identity UI load before MFA setup');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.46|v43\.46[\s\S]*identity-ui\.js\?v=0245\.1/u, 'Motoboy invalidates its service worker shell and identity asset');
 assert.match(source, /if \(mfaLocked\) open = true/u, 'closing the account dialog cannot dismiss mandatory MFA setup');
 assert.match(source, /if \(mfaLocked\) return;/u, 'background synchronization never starts before MFA confirmation');
 assert.match(source, /document\.querySelector\('#app'\) \|\| document\.querySelector\('\.app'\)/u,
