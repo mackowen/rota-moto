@@ -31,7 +31,7 @@
           <small id="companyHelp">Use o código recebido no convite. O servidor confirma o vínculo da conta.</small>
           <button class="rm-primary" type="submit">Entrar</button><p data-login-error role="alert" aria-live="polite"></p></form>
         <div data-authenticated hidden><div class="rm-account-summary"><b data-user-email></b><span data-company-name>Empresa ativa</span><span>Código: <code data-company-id></code></span></div>
-          <p data-driver-link-required role="alert" aria-live="assertive" hidden>Esta conta está autenticada, mas não está vinculada a um cadastro ativo de motoboy nesta empresa. Peça ao administrador da empresa para criar o cadastro e vincular sua conta antes de usar entregas, rotas, localização ou comprovantes.</p>
+          <section data-driver-link-required role="status" aria-live="assertive" hidden><h2>Ativação do Motoboy pendente</h2><p>Esta conta está autenticada, mas ainda não possui um vínculo ativo de motorista nesta empresa. Entregas, rotas, localização, comprovantes e ganhos ficam bloqueados até que um administrador conclua o cadastro e o vínculo.</p><p>Se você já foi autorizado em outro restaurante, troque a empresa ativa. Caso contrário, peça ao responsável do restaurante para enviar um convite e associar seu cadastro.</p></section>
           <section data-mfa hidden><h3>Verificação em duas etapas</h3><p data-mfa-status role="status"></p>
             <p data-mfa-start-status role="alert" aria-live="assertive" aria-atomic="true"></p><button type="button" data-mfa-start>Configurar verificação em duas etapas</button>
           <form data-mfa-confirm hidden><p>Escaneie o QR Code ou informe a chave manual no aplicativo autenticador. Confirme com o código atual.</p><canvas data-mfa-qr width="208" height="208" role="img" aria-label="QR Code para configurar autenticação em duas etapas"></canvas><label>Chave de configuração<input data-mfa-secret readonly autocomplete="off"></label><label>Código<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></label><button type="submit">Confirmar código</button><p data-mfa-error role="alert"></p></form>
@@ -40,7 +40,7 @@
           </section>
           <form data-accept-existing><label>Código de convite para sua conta<input name="token" required maxlength="43" autocomplete="off"></label><button type="submit">Aceitar convite</button><p role="status" data-existing-invitation-result></p></form>
           <form data-switch><label>Trocar empresa<input name="companyId" autocomplete="off" spellcheck="false" required></label><button type="submit">Confirmar troca</button><p data-switch-error role="alert"></p></form>
-          <button type="button" data-sync>Atualizar dados agora</button><button type="button" data-logout class="rm-secondary">Sair</button><p data-account-error role="alert" aria-live="polite"></p>
+          <button type="button" data-logout class="rm-secondary">Sair</button><p data-account-error role="alert" aria-live="polite"></p>
         </div>
         <details data-recovery><summary>Recuperar acesso</summary><form data-recovery-request><label>Email<input name="email" type="email" autocomplete="email" required maxlength="320"></label><button type="submit">Solicitar recuperação</button><p role="status" data-recovery-status></p></form>
           <form data-recovery-consume><label>Código recebido<input name="token" autocomplete="one-time-code" required maxlength="43"></label><label>Nova senha<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><button type="submit">Alterar senha</button><p role="status" data-recovery-result></p></form></details>
@@ -60,7 +60,6 @@
   const applicationRoot = () => document.querySelector('#app') || document.querySelector('.app');
   let mfaLocked = false;
   let driverLinkRequired = false;
-  let driverLinkMessage = 'Esta conta está autenticada, mas não está vinculada a um cadastro ativo de motoboy nesta empresa. Peça ao administrador da empresa para criar o cadastro e vincular sua conta antes de usar entregas, rotas, localização ou comprovantes.';
   const appKind = document.currentScript?.dataset.app || 'restaurante';
   function updateTriggerLabel() {
     trigger.textContent = offlineMode ? 'Dados locais' : 'Conta';
@@ -142,7 +141,6 @@
     mfaLocked = Boolean(session && (session.mfaEnrollmentRequired || (session.mfaRequired && !session.mfaVerified)));
     driverLinkRequired = Boolean(session && appKind === 'motoboy' && !session.driverId);
     $('[data-driver-link-required]').hidden = !driverLinkRequired;
-    if (session?.driverLinkInactive) $('[data-driver-link-required]').textContent = driverLinkMessage;
     const appRoot = applicationRoot();
     if (appRoot) { appRoot.inert = mfaLocked || driverLinkRequired || (!session && !offlineMode); appRoot.setAttribute('aria-hidden', String(mfaLocked || driverLinkRequired || (!session && !offlineMode))); }
     document.body.dataset.mfaLocked = String(mfaLocked);
@@ -152,9 +150,8 @@
     host.dataset.gated = String(!session && !offlineMode);
     if (adminPanel) adminPanel.hidden = mfaLocked || !(session && appKind === 'restaurante' && session.permissions?.includes('company.manage'));
     $('[data-close]').hidden = mfaLocked || driverLinkRequired;
-    $('[data-accept-existing]').hidden = mfaLocked;
+    $('[data-accept-existing]').hidden = mfaLocked || driverLinkRequired;
     $('[data-switch]').hidden = mfaLocked;
-    $('[data-sync]').hidden = mfaLocked;
     $('[data-offline]').hidden = mfaLocked || Boolean(session);
     $('[data-recovery]').hidden = mfaLocked || Boolean(session);
     $('[data-invitation]').hidden = mfaLocked || Boolean(session);
@@ -252,7 +249,6 @@
     catch (error) { $('[data-account-error]').textContent = message(error); }
     finally { working = false; }
   });
-  $('[data-sync]')?.addEventListener('click', async () => { try { await window.RotaMotoSync?.syncNow?.(); $('[data-account-error]').textContent = 'Pedido de atualização enviado.'; } catch (error) { $('[data-account-error]').textContent = message(error); } });
   $('[data-recovery-request]').addEventListener('submit', async event => {
     event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
     const email = form.elements.email.value.trim(); setBusy(form, true);
