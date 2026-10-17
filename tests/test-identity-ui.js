@@ -43,10 +43,17 @@ assert.match(source, /mfaLocked = Boolean\(session && \(session\.mfaEnrollmentRe
 assert.match(source, /data-mfa-start-status role="alert" aria-live="assertive"/u, 'enrollment errors remain visible outside the hidden confirmation form');
 assert.match(source, /CSRF_INVALID: 'A sessão de segurança foi renovada/u, 'failed CSRF refresh has a clear visible recovery instruction');
 assert.match(source, /function renderMfaQr\(uri\)/u, 'Motoboy renders enrollment QR locally without exposing the otpauth URI in status text');
-assert.match(html, /qr-local\.js\?v=1[\s\S]*identity-ui\.js\?v=0245\.1/u, 'the local QR encoder and versioned identity UI load before MFA setup');
-assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.46|v43\.46[\s\S]*identity-ui\.js\?v=0245\.1/u, 'Motoboy invalidates its service worker shell and identity asset');
-assert.match(source, /if \(mfaLocked\) open = true/u, 'closing the account dialog cannot dismiss mandatory MFA setup');
-assert.match(source, /if \(mfaLocked\) return;/u, 'background synchronization never starts before MFA confirmation');
+assert.match(html, /qr-local\.js\?v=1[\s\S]*identity-ui\.js\?v=0247\.1/u, 'the local QR encoder and versioned identity UI load before MFA setup');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.47|v43\.47[\s\S]*identity-ui\.js\?v=0247\.1/u, 'Motoboy invalidates its service worker shell and identity asset');
+assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) open = true/u, 'closing the account dialog cannot dismiss MFA or missing-driver authorization gates');
+assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) return;/u, 'background synchronization never starts before MFA and driver authorization');
+assert.match(source, /\/motoboy\/domain\/drivers\//u, 'restored linked sessions verify active Driver authorization with the server');
+assert.match(source, /driverLinkInactive/u, 'inactive or unverifiable driver links stay blocked with an explanation');
+assert.match(appSource, /\/motoboy\/domain\/deliveries\/\$\{encodeURIComponent\(deliveryId\)\}\/proofs\/media/u,
+  'Motoboy proof uploads use the server route that requires an active Driver link');
+assert.match(appSource, /\/motoboy\/logistics\/routes\/\$\{encodeURIComponent\(snapshot\.id\)\}\/geometry/u,
+  'Motoboy route geometry uses the backend surface that requires an active Driver link');
+assert.doesNotMatch(appSource, /\/motoboy\/motoboy\//u, 'Motoboy API paths do not duplicate the environment prefix');
 assert.match(source, /document\.querySelector\('#app'\) \|\| document\.querySelector\('\.app'\)/u,
   'the gate targets the Motoboy application root on desktop and mobile');
 assert.match(appSource, /document\.addEventListener\('keydown',e=>\{const m=\$\('#modal'\)/u, 'operational modal traps keyboard focus and handles Escape');

@@ -84,6 +84,23 @@ body[data-mfa-locked="true"] .rm-identity-panel {
   box-shadow: none;
 }
 
+body[data-driver-link-required="true"] .rm-identity-panel {
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  max-height: 100dvh;
+  border: 0;
+  box-shadow: none;
+}
+#rmIdentityRoot [data-driver-link-required] {
+  padding: 12px 14px;
+  border: 1px solid #d97706;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #78350f;
+  line-height: 1.5;
+}
+
 .rm-identity-panel > header {
   position: sticky;
   inset-block-start: 0;

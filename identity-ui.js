@@ -31,6 +31,7 @@
           <small id="companyHelp">Use o código recebido no convite. O servidor confirma o vínculo da conta.</small>
           <button class="rm-primary" type="submit">Entrar</button><p data-login-error role="alert" aria-live="polite"></p></form>
         <div data-authenticated hidden><div class="rm-account-summary"><b data-user-email></b><span data-company-name>Empresa ativa</span><span>Código: <code data-company-id></code></span></div>
+          <p data-driver-link-required role="alert" aria-live="assertive" hidden>Esta conta está autenticada, mas não está vinculada a um cadastro ativo de motoboy nesta empresa. Peça ao administrador da empresa para criar o cadastro e vincular sua conta antes de usar entregas, rotas, localização ou comprovantes.</p>
           <section data-mfa hidden><h3>Verificação em duas etapas</h3><p data-mfa-status role="status"></p>
             <p data-mfa-start-status role="alert" aria-live="assertive" aria-atomic="true"></p><button type="button" data-mfa-start>Configurar verificação em duas etapas</button>
           <form data-mfa-confirm hidden><p>Escaneie o QR Code ou informe a chave manual no aplicativo autenticador. Confirme com o código atual.</p><canvas data-mfa-qr width="208" height="208" role="img" aria-label="QR Code para configurar autenticação em duas etapas"></canvas><label>Chave de configuração<input data-mfa-secret readonly autocomplete="off"></label><label>Código<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></label><button type="submit">Confirmar código</button><p data-mfa-error role="alert"></p></form>
@@ -58,6 +59,8 @@
   const trigger = $('.rm-account-trigger');
   const applicationRoot = () => document.querySelector('#app') || document.querySelector('.app');
   let mfaLocked = false;
+  let driverLinkRequired = false;
+  let driverLinkMessage = 'Esta conta está autenticada, mas não está vinculada a um cadastro ativo de motoboy nesta empresa. Peça ao administrador da empresa para criar o cadastro e vincular sua conta antes de usar entregas, rotas, localização ou comprovantes.';
   const appKind = document.currentScript?.dataset.app || 'restaurante';
   function updateTriggerLabel() {
     trigger.textContent = offlineMode ? 'Dados locais' : 'Conta';
@@ -67,7 +70,7 @@
   if (appKind !== 'restaurante') $('[data-admin]').remove();
   function message(error) { return codeMessages[error?.code] || (error?.network ? codeMessages.NETWORK : 'Não foi possível concluir. Revise os dados e tente novamente.'); }
   async function syncAfterAuthentication() {
-    if (mfaLocked) return;
+    if (mfaLocked || driverLinkRequired) return;
     try {
       await window.RotaMotoSync?.restoreSession?.({ apiBase: API });
       await window.RotaMotoSync?.syncNow?.({ apiBase: API });
@@ -100,7 +103,7 @@
       .filter(element => !element.closest('[hidden]') && element.getClientRects().length > 0);
   }
   function setOpen(open) {
-    if (mfaLocked) open = true;
+    if (mfaLocked || driverLinkRequired) open = true;
     if (open && panel.hidden) previousFocus = document.activeElement;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
@@ -113,7 +116,7 @@
   }
   panel.tabIndex = -1;
   panel.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { if (mfaLocked) { event.preventDefault(); event.stopPropagation(); return; } if (current || offlineMode) { event.preventDefault(); setOpen(false); } return; }
+    if (event.key === 'Escape') { if (mfaLocked || driverLinkRequired) { event.preventDefault(); event.stopPropagation(); return; } if (current || offlineMode) { event.preventDefault(); setOpen(false); } return; }
     if (event.key !== 'Tab') return;
     const controls = visibleControls();
     if (!controls.length) { event.preventDefault(); panel.focus(); return; }
@@ -137,20 +140,25 @@
     if (membersList) membersList.hidden = !session?.permissions?.includes('members.read');
     if (membersNote) membersNote.hidden = Boolean(session?.permissions?.includes('members.read'));
     mfaLocked = Boolean(session && (session.mfaEnrollmentRequired || (session.mfaRequired && !session.mfaVerified)));
+    driverLinkRequired = Boolean(session && appKind === 'motoboy' && !session.driverId);
+    $('[data-driver-link-required]').hidden = !driverLinkRequired;
+    if (session?.driverLinkInactive) $('[data-driver-link-required]').textContent = driverLinkMessage;
     const appRoot = applicationRoot();
-    if (appRoot) { appRoot.inert = mfaLocked || (!session && !offlineMode); appRoot.setAttribute('aria-hidden', String(mfaLocked || (!session && !offlineMode))); }
+    if (appRoot) { appRoot.inert = mfaLocked || driverLinkRequired || (!session && !offlineMode); appRoot.setAttribute('aria-hidden', String(mfaLocked || driverLinkRequired || (!session && !offlineMode))); }
     document.body.dataset.mfaLocked = String(mfaLocked);
+    document.body.dataset.driverLinkRequired = String(driverLinkRequired);
     host.dataset.mfaLocked = String(mfaLocked);
+    host.dataset.driverLinkRequired = String(driverLinkRequired);
     host.dataset.gated = String(!session && !offlineMode);
     if (adminPanel) adminPanel.hidden = mfaLocked || !(session && appKind === 'restaurante' && session.permissions?.includes('company.manage'));
-    $('[data-close]').hidden = mfaLocked;
+    $('[data-close]').hidden = mfaLocked || driverLinkRequired;
     $('[data-accept-existing]').hidden = mfaLocked;
     $('[data-switch]').hidden = mfaLocked;
     $('[data-sync]').hidden = mfaLocked;
     $('[data-offline]').hidden = mfaLocked || Boolean(session);
     $('[data-recovery]').hidden = mfaLocked || Boolean(session);
     $('[data-invitation]').hidden = mfaLocked || Boolean(session);
-    trigger.hidden = mfaLocked; placeTrigger(); updateTriggerLabel();
+    trigger.hidden = mfaLocked || driverLinkRequired; placeTrigger(); updateTriggerLabel();
     if (session) {
       $('[data-user-email]').textContent = session.email;
       $('[data-company-id]').textContent = session.activeCompanyId;
@@ -159,7 +167,7 @@
       $('[data-mfa-status]').textContent=session.mfaEnrollmentRequired?'Acesso limitado até confirmar o autenticador.':session.mfaConfigured?'Verificação em duas etapas configurada. A chave não pode ser consultada novamente.':'Verificação em duas etapas não configurada.';
       $('[data-mfa-start]').hidden=!mfaLocked;
       $('[data-mfa-regenerate]').hidden=!(session.mfaConfigured&&session.mfaVerified&&session.permissions?.includes('company.manage'));
-      setStatus(mfaLocked?'Acesso bloqueado · configure e confirme a verificação em duas etapas':'Sessão ativa');
+      setStatus(mfaLocked?'Acesso bloqueado · configure e confirme a verificação em duas etapas':driverLinkRequired?'Conta autenticada · vínculo de motoboy necessário':'Sessão ativa');
       $('[data-login-error]').textContent = '';
       if (!mfaLocked && adminPanel && !adminPanel.hidden) loadAdmin().catch(error => { $('[data-admin-error]').textContent = message(error); });
     } else {
@@ -181,6 +189,19 @@
       const session = await request('/identity/session');
       if (!sessionReadGuard.isCurrent(readVersion)) return current;
       if (typeof session.csrfToken !== 'string') throw Object.assign(new Error(), { code: 'UNAUTHENTICATED' });
+      if (appKind === 'motoboy' && session.driverId && session.mfaVerified && !session.mfaEnrollmentRequired) {
+        try {
+          await request(`/motoboy/domain/drivers/${encodeURIComponent(session.driverId)}`);
+          session.driverLinkInactive = false;
+        } catch (error) {
+          if (error.status === 401) throw error;
+          session.driverId = null;
+          session.driverLinkInactive = true;
+          driverLinkMessage = ['DRIVER_LINK_REQUIRED', 'FORBIDDEN', 'NOT_FOUND'].includes(error.code)
+            ? 'Sua conta está autenticada, mas o vínculo de motoboy não está ativo ou autorizado nesta empresa. Peça ao administrador para revisar seu cadastro e suas permissões.'
+            : 'Não foi possível confirmar seu vínculo de motoboy com o servidor. O acesso operacional ficará bloqueado até a verificação funcionar.';
+        }
+      }
       csrf = session.csrfToken; showSession(session); return session;
     } catch (error) {
       if (!sessionReadGuard.isCurrent(readVersion)) return current;
@@ -329,7 +350,7 @@
   window.addEventListener('online', async () => { if (!current && !offlineMode) { const session = await restore(); if (session) await syncAfterAuthentication(); } else if (current) await syncAfterAuthentication(); });
   window.addEventListener('rotamoto:session-expired', expireSession);
   const initialAppRoot = applicationRoot(); if (initialAppRoot) { initialAppRoot.inert = true; initialAppRoot.setAttribute('aria-hidden', 'true'); }
-  host.dataset.gated = String(!offlineMode); trigger.hidden = false; updateTriggerLabel(); setOpen(!offlineMode); restore().then(async session => { if (session) { if (mfaLocked) setOpen(true); else { setOpen(false); await syncAfterAuthentication(); } } });
+  host.dataset.gated = String(!offlineMode); trigger.hidden = false; updateTriggerLabel(); setOpen(!offlineMode); restore().then(async session => { if (session) { if (mfaLocked || driverLinkRequired) setOpen(true); else { setOpen(false); await syncAfterAuthentication(); } } });
   const appRoot = applicationRoot();
   if (appRoot) new MutationObserver(placeTrigger).observe(appRoot, { childList: true, subtree: true });
   window.RotaMotoIdentity = Object.freeze({ restore, getSession: () => current, isOfflineMode: () => offlineMode });
