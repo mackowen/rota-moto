@@ -10,6 +10,8 @@ const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const html = fs.readFileSync(htmlPath, 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '..', 'identity-ui.css'), 'utf8');
 
+assert.match(html, /<div class="app" inert aria-hidden="true">/u, 'operational screens start inert until identity and Driver authorization are resolved');
+
 assert.match(source, /autocomplete="current-password"/u);
 assert.match(source, /autocomplete="one-time-code"/u);
 assert.match(source, /credentials: 'include'/u, 'identity uses the protected cookie session');
@@ -37,6 +39,7 @@ assert.match(source, /visibleControls\(\)/u, 'account dialog keeps keyboard focu
 assert.match(source, /placeTrigger\(\)/u, 'authenticated account access is attached to the application header');
 assert.match(source,/const applicationRoot = \(\) => document\.querySelector\('#app'\) \|\| document\.querySelector\('\.app'\)/u,'identity gating and account placement resolve the Motoboy application root');
 assert.match(styles,/\.app \.rm-account-trigger--inline/u,'inline identity trigger styling also covers the Motoboy application root');
+assert.match(html, /<div class="app" inert aria-hidden="true">/u, 'operational screens start inert until identity and Driver authorization are resolved');
 assert.match(source, /app\.inert = open \|\| gated/u, 'opening the account dialog makes the background inert');
 assert.match(source, /mfaLocked = Boolean\(session && \(session\.mfaEnrollmentRequired \|\| \(session\.mfaRequired && !session\.mfaVerified\)\)\)/u,
   'an enrollment-pending or unverified required-MFA session locks the application root');
@@ -44,7 +47,7 @@ assert.match(source, /data-mfa-start-status role="alert" aria-live="assertive"/u
 assert.match(source, /CSRF_INVALID: 'A sessão de segurança foi renovada/u, 'failed CSRF refresh has a clear visible recovery instruction');
 assert.match(source, /function renderMfaQr\(uri\)/u, 'Motoboy renders enrollment QR locally without exposing the otpauth URI in status text');
 assert.match(html, /qr-local\.js\?v=1[\s\S]*identity-ui\.js\?v=0247\.2/u, 'the local QR encoder and versioned identity UI load before MFA setup');
-assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.48|v43\.48[\s\S]*identity-ui\.js\?v=0247\.2/u, 'Motoboy invalidates its service worker shell and identity asset');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.49|v43\.49[\s\S]*identity-ui\.js\?v=0247\.2/u, 'Motoboy invalidates its service worker shell with the initial authorization gate');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) open = true/u, 'closing the account dialog cannot dismiss MFA or missing-driver authorization gates');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) return;/u, 'background synchronization never starts before MFA and driver authorization');
 assert.match(styles, /body\[data-driver-link-required="true"\] #app,[\s\S]*visibility:\s*hidden/u, 'the operational Motoboy interface is hidden without an active link');
