@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');const fs=require('node:fs');
 const worker=fs.readFileSync(require.resolve('../service-worker.js'),'utf8');const index=fs.readFileSync(require.resolve('../index.html'),'utf8');const runtime=fs.readFileSync(require.resolve('../map-runtime.js'),'utf8');const manifest=JSON.parse(fs.readFileSync(require.resolve('../manifest.json'),'utf8'));
-assert(worker.includes('v43.49'));
-assert(index.includes('identity-ui.js?v=0247.2')&&worker.includes('./identity-ui.js?v=0247.2'),'identity and driver-link UI is cache-busted in the document and shell manifest');
+assert(worker.includes('v43.50'));
+assert(index.includes('server-update-coordinator.js?v=0253.1')&&worker.includes('./server-update-coordinator.js?v=0253.1'),'server update signaling is present in the document and shell manifest');
+assert(index.includes('app.js?v=0253.1')&&worker.includes('./app.js?v=0253.1'),'application updates are cache-busted in the document and shell manifest');
 assert(index.includes('qr-local.js?v=1')&&worker.includes('./qr-local.js?v=1'),'local MFA QR encoder is available in the offline shell');
 assert(index.includes('rel="icon" type="image/svg+xml" href="favicon.svg?v=0140.1"')&&worker.includes('./favicon.svg'),'shared brand symbol is available offline without replacing PWA raster icons');
 assert.deepEqual(manifest.icons.map(icon=>icon.src),['icons/icon-192.png','icons/icon-512.png'],'existing PWA install icons stay unchanged');

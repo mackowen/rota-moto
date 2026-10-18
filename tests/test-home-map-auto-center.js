@@ -35,8 +35,8 @@ assert.match(locator, /homeAutoCenterPending=false/u,
   'manual locate remains an explicit recenter operation');
 assert.match(locator, /homeMap\?\.setView\(\[position\.coords\.latitude,position\.coords\.longitude\],16/u,
   'manual locate keeps its existing user-visible behavior');
-assert.match(html, /app\.js\?v=0247\.2/u, 'HTML references the updated application asset');
-assert.match(worker, /v43\.49/u, 'service worker cache version is advanced');
-assert.match(worker, /app\.js\?v=0247\.2/u, 'offline shell references the same application asset');
+assert.match(html, /app\.js\?v=0253\.1/u, 'HTML references the updated application asset');
+assert.match(worker, /v43\.50/u, 'service worker cache version is advanced');
+assert.match(worker, /app\.js\?v=0253\.1/u, 'offline shell references the same application asset');
 
 console.log('Home GPS one-shot automatic centering contract: PASS');
