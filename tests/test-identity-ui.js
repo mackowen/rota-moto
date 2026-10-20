@@ -7,6 +7,10 @@ const uiPath = path.join(__dirname, '..', 'identity-ui.js');
 const htmlPath = path.join(__dirname, '..', 'index.html');
 const source = fs.readFileSync(uiPath, 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+assert.match(appSource, /async function resumeSyncAfterForeground\(\)[\s\S]{0,360}restoreSyncSession\(\)[\s\S]{0,100}scheduleServerSync\(0\)/u,
+  'Motoboy revalidates the session and pulls server changes when a visible page resumes');
+assert.match(appSource, /window\.addEventListener\('pageshow',[\s\S]{0,100}resumeSyncAfterForeground/u,
+  'Motoboy also reconciles after page restoration');
 const html = fs.readFileSync(htmlPath, 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '..', 'identity-ui.css'), 'utf8');
 
