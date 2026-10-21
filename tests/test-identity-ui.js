@@ -2,11 +2,32 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 const path = require('node:path');
 const uiPath = path.join(__dirname, '..', 'identity-ui.js');
 const htmlPath = path.join(__dirname, '..', 'index.html');
 const source = fs.readFileSync(uiPath, 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const locationValidatorSource = appSource.match(/^function validCompanySettingsSnapshot\([^\n]+$/mu)?.[0];
+const locationSummarySource = appSource.match(/^function companyOperationalLocationSummary\([^\n]+$/mu)?.[0];
+assert(locationValidatorSource && locationSummarySource, 'Company snapshot validation and location presentation helpers exist');
+const validCompanySettingsSnapshot = vm.runInNewContext(`${locationValidatorSource}\nvalidCompanySettingsSnapshot`);
+const companyOperationalLocationSummary = vm.runInNewContext(`${locationSummarySource}\ncompanyOperationalLocationSummary`);
+const companySnapshot = { authority: 'restaurant', companyId: 'company-1', revision: 3, name: 'Synthetic',
+  supportPhone: null, timeZone: null, routeGroupingPolicy: 'nearest_extension',
+  operationalLocation: { address: 'Rua Sintética 121', latitude: null, longitude: null, provenance: null, version: 2 } };
+assert.equal(validCompanySettingsSnapshot(companySnapshot, 'company-1'), true, 'address-only Company snapshots remain valid with unknown coordinates');
+assert.equal(validCompanySettingsSnapshot(companySnapshot, 'company-2'), false, 'Company snapshots remain tenant scoped');
+assert.equal(validCompanySettingsSnapshot({ ...companySnapshot, operationalLocation: { ...companySnapshot.operationalLocation, longitude: -46.6 } }, 'company-1'), false,
+  'one-sided coordinate pairs are rejected');
+assert.equal(validCompanySettingsSnapshot({ ...companySnapshot, operationalLocation: { ...companySnapshot.operationalLocation, latitude: -23.5,
+  longitude: -46.6, provenance: 'operator_confirmed' } }, 'company-1'), true, 'confirmed coordinate pairs remain valid');
+const addressSummary = companyOperationalLocationSummary(companySnapshot.operationalLocation);
+assert.match(addressSummary, /Rua Sintética 121/u);
+assert.match(addressSummary, /Coordenadas operacionais desconhecidas/u);
+assert.match(companyOperationalLocationSummary(null), /Endereço operacional não informado · Coordenadas operacionais desconhecidas/u);
+assert.match(appSource, /companyView\.textContent=profile\?[\s\S]{0,500}companyOperationalLocationSummary\(profile\.operationalLocation\)/u,
+  'Motoboy renders canonical address and coordinate state in its read-only Company panel');
 assert.match(appSource, /async function resumeSyncAfterForeground\(\)[\s\S]{0,360}restoreSyncSession\(\)[\s\S]{0,100}scheduleServerSync\(0\)/u,
   'Motoboy revalidates the session and pulls server changes when a visible page resumes');
 assert.match(appSource, /window\.addEventListener\('pageshow',[\s\S]{0,100}resumeSyncAfterForeground/u,
