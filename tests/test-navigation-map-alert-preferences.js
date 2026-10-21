@@ -22,6 +22,7 @@ assert.match(action, /advanceWorkFocusAfterDelivery\(name,focusedBefore,/u,
   'successful delivery calls the work-focus policy');
 assert.match(workNext, /if\(workFocusPausedAfterCompletion\)[\s\S]*Ver próxima entrega/u,
   'manual progression offers an explicit next-delivery action when auto-next is off');
+assert.doesNotMatch(workNext, /resumeWorkFocus[^\n]*workFocusIndex=0/u, 'manual resume preserves the index of the next route stop');
 assert.match(foreground, /checkInactivityAlerts\(\);renewDriverAvailability\(\)/u,
   'inactivity thresholds are re-evaluated when the app returns to foreground');
 
@@ -33,7 +34,7 @@ assert.equal(context.workFocusIndex,2,'manual progression preserves current inde
 context.state.settings.autoNext=true;
 context.advanceWorkFocusAfterDelivery('deliver',true,true);
 assert.equal(context.workFocusPausedAfterCompletion,false,'auto-next on clears the pause');
-assert.equal(context.workFocusIndex,0,'auto-next on selects the next remaining delivery');
+assert.equal(context.workFocusIndex,2,'auto-next keeps the index now occupied by the next delivery');
 context.workFocusIndex=1;
 context.advanceWorkFocusAfterDelivery('fail',true,true);
 assert.equal(context.workFocusIndex,1,'non-delivery actions do not change focus');
