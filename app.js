@@ -88,9 +88,9 @@ async function loadDB(){return withRiderWriteLock(async()=>{
   try{const legacy=localStorage.getItem('motoboy.db.v2');if(legacy){const x=JSON.parse(legacy);if(Array.isArray(x.races)){state.races=x.races;state.settings=normalizeSettings(x.settings||{});applyTheme();await persistOnly();return}}}catch(e){console.warn('legacy migration failed',e)}
 },{required:false})}
 async function saveAll(opts={}){return enqueueRiderWrite(async()=>{await persistOnly(opts);renderAll();if(opts.recalcRoute){try{return await refreshActiveRoute()}catch(err){console.warn('route refresh failed after local save',err);toast('Dados salvos; não foi possível atualizar a rota.','error')}}},{refreshState:true})}
-async function buildSyncPacket(){
+async function buildSyncPacket({deviceId:requestedDeviceId}={}){
   const companyId=syncSession?.companyId||state.settings?.companyId||state.settings?.global?.companyId||'company_local';
-  const deviceId=await ensureSyncDeviceId();
+  const deviceId=requestedDeviceId||await ensureSyncDeviceId();
   const [deliveryEvents,locations,proofs,tombstones,syncRows]=await Promise.all([
     tx('deliveryEvents','readonly',s=>new Promise((resolve,reject)=>{const q=s.getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error)})),
     tx('locations','readonly',s=>new Promise((resolve,reject)=>{const q=s.getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error)})),
@@ -196,7 +196,7 @@ async function performServerSync({apiBase=window.ROTA_MOTO_API_BASE||'/api',csrf
  const registration=await send(`${base}/installations/motoboy`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({deviceId})});
  let mediaUploadError=null;try{await uploadPendingProofMedia({apiBase,fetchImpl})}catch(error){mediaUploadError=error}
   const queueId=`sync-packet:${deviceId}:${session.companyId}`;let queued=await tx('outbox','readonly',s=>new Promise((resolve,reject)=>{const q=s.get(queueId);q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error)}));
-  if(!queued){const packet=await buildSyncPacket();packet.companyId=session.companyId;queued={id:queueId,type:'sync.packet',companyId:session.companyId,status:'pending',packet,snapshots:captureSyncSnapshots(packet),createdAt:Date.now()};await tx('outbox','readwrite',s=>s.put(queued))}if(queued.companyId!==session.companyId||queued.packet?.companyId!==session.companyId||queued.packet?.deviceId!==deviceId)throw new Error('SYNC_PACKET_IDENTITY_MISMATCH');
+  if(!queued){const packet=await buildSyncPacket({deviceId});packet.companyId=session.companyId;queued={id:queueId,type:'sync.packet',companyId:session.companyId,status:'pending',packet,snapshots:captureSyncSnapshots(packet),createdAt:Date.now()};await tx('outbox','readwrite',s=>s.put(queued))}if(queued.companyId!==session.companyId||queued.packet?.companyId!==session.companyId||queued.packet?.deviceId!==deviceId)throw new Error('SYNC_PACKET_IDENTITY_MISMATCH');
  const ack=await send(`${base}/push`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(queued.packet)});
  await persistSyncAck(queued.packet,ack,queued.snapshots||captureSyncSnapshots(queued.packet));await tx('outbox','readwrite',s=>s.delete(queueId));if(window.RotaMotoServerUpdateCoordinator?.acceptedMutation(ack.operationResults))serverUpdateBus?.publish('operations');
  let cursor=await tx('syncState','readonly',s=>new Promise((resolve,reject)=>{const q=s.get('pull:cursor');q.onsuccess=()=>resolve(q.result?.value||null);q.onerror=()=>reject(q.error)}));let pulled=0,hasMore=true,pages=0;
