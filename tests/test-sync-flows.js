@@ -3,6 +3,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
 const source=fs.readFileSync(path.join(__dirname,'..','contract.js'),'utf8');
 const ctx={crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},globalThis:null};ctx.globalThis=ctx;vm.runInNewContext(source,ctx);
 const C=ctx.RotaMotoContract;
+const motoAssets=require('./helpers/asset-manifest').readAssetManifest();
 
 // a) Restaurant order -> delivery packet -> Moto route record, retaining route fields.
 const order={id:'ord-1',deliveryId:'del-1',companyId:'c1',status:'ATRIBUIDA',num:17,customer:'Ana',phone:'11999990000',address:'Rua A, 10',coords:[-23.5,-46.6],value:42,items:[{name:'Prato'}],obs:'Portaria'};
@@ -35,9 +36,11 @@ assert.equal(renderingContext.safeSignatureDataUrl('data:image/png;base64,AAAA')
 assert.equal(renderingContext.safeSignatureDataUrl('data:image/png;base64,AA" onerror="alert(1)'), '', 'untrusted signature markup is not used as an image URL');
 assert(motoSource.includes('data-view="${esc(r.id)}"'),'imported race IDs are escaped in HTML attributes');
 assert(motoSource.includes('src="${esc(signature)}"'),'signature source is constrained and escaped');
-assert(/<script src="ocr\/normalization\.js\?v=1"><\/script><script src="ocr\/semantic-parser\.js\?v=1"><\/script><script src="ocr\/image-preprocessor\.js\?v=1"><\/script><script src="ocr\/pipeline\.js\?v=1"><\/script><script src="vendor\/tesseract\/tesseract\.min\.js\?v=5\.1\.1"><\/script>/u.test(motoHtml),'OCR dependencies load in order before the application');
-assert(/<script src="navigation-intents.js\?v=1"><\/script><script src="navigation-workflow.js\?v=1"><\/script><script src="contract\.js\?v=1"><\/script>[\s\S]*<script src="indexeddb-schema\.js\?v=2"><\/script>[\s\S]*<script src="delivery-qr.js\?v=1"><\/script>[\s\S]*<script src="qr-decoder\.js\?v=1"><\/script>[\s\S]*<script src="identity-session-guard\.js"><\/script>[\s\S]*<script src="location-quality\.js\?v=0140\.9"><\/script><script src="server-update-coordinator\.js\?v=0253\.1"><\/script><script src="app\.js\?v=0253\.1"><\/script>/u.test(motoHtml),'navigation, contract, storage, QR, session, GPS and update-coordinator dependencies load before the current app');
-assert(motoWorker.includes("'./contract.js?v=1'"),'contract must be available from offline precache');
+assert(/<script src="ocr\/normalization\.js\?v=[a-f0-9]{16}"><\/script><script src="ocr\/semantic-parser\.js\?v=[a-f0-9]{16}"><\/script><script src="ocr\/image-preprocessor\.js\?v=[a-f0-9]{16}"><\/script><script src="ocr\/pipeline\.js\?v=[a-f0-9]{16}"><\/script><script src="vendor\/tesseract\/tesseract\.min\.js\?v=[a-f0-9]{16}"><\/script>/u.test(motoHtml),'OCR dependencies load in order with generated content revisions');
+const requiredScriptOrder=['navigation-intents.js','navigation-workflow.js','contract.js','indexeddb-schema.js','delivery-qr.js','qr-decoder.js','identity-session-guard.js','location-quality.js','server-update-coordinator.js','app.js'];
+const scriptOrder=requiredScriptOrder.map(name=>motoHtml.indexOf(`<script src="${name}`));
+assert(scriptOrder.every((position,index)=>position>=0&&(!index||position>scriptOrder[index-1])),'navigation, contract, storage, QR, session, GPS and update-coordinator dependencies load before the current app');
+assert(motoAssets.assets.some(asset=>asset.startsWith('./contract.js?v=')),'contract must be available from the generated offline precache');
 assert(motoSource.includes("for(const store of ['races','deliveries','deliveryEvents','locations','proofs','earnings','outbox','inbox','syncState'])"));
 assert(motoSource.includes('async function createMotoBackup()')&&motoSource.includes('RotaMotoBackupFormat.create({app:\'motoboy\''),'Motoboy backup exports a versioned snapshot of every IndexedDB store');
 assert(motoSource.includes('transaction=connection.transaction(names,\'readwrite\')')&&motoSource.includes('if(existing.has(key)){counts.kept++;continue}'),'Motoboy backup restore merges atomically without overwriting existing records');

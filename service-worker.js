@@ -1,9 +1,10 @@
 'use strict';
 
-const CACHE_PREFIX = 'rota-moto-';
-const CACHE = `${CACHE_PREFIX}v43.50`;
-const ASSETS = Object.freeze(['./','./index.html','./favicon.svg?v=0140.1','./styles.css?v=43.17','./navigation-intents.js?v=1','./navigation-workflow.js?v=1','./contract.js?v=1','./backup-format.js?v=1','./sync-reconciliation.js?v=2','./execution-workflow.js?v=2','./indexeddb-schema.js?v=2','./delivery-qr.js?v=1','./delivery-confirmation.js?v=1','./qr-decoder.js?v=1','./ocr/normalization.js?v=1','./ocr/semantic-parser.js?v=1','./ocr/image-preprocessor.js?v=1','./ocr/pipeline.js?v=1','./vendor/tesseract/tesseract.min.js?v=5.1.1','./vendor/tesseract/worker/worker.min.js','./vendor/tesseract/core/tesseract-core-lstm.wasm.js','./vendor/tesseract/lang/4.0.0_best_int/por.traineddata.gz','./location-quality.js?v=0140.9','./server-update-coordinator.js?v=0253.1','./app.js?v=0253.1','./identity-ui.css?v=0247.2','./design-system.css?v=0110.4','./pilot-views.css?v=0140.6','./qr-local.js?v=1','./identity-session-guard.js','./identity-ui.js?v=0253.1','./vendor/leaflet/leaflet.css','./vendor/maplibre/maplibre-gl.css?v=0139.1','./vendor/maplibre/rotamoto-map-runtime.js?v=0140.9','./vendor/maplibre/maplibre-gl-worker.js?v=0139.1','./vendor/leaflet/leaflet.js?v=0156.1','./manifest.json','./favicon.svg','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-180.png']);
-const OPTIONAL_ASSETS = new Set(['./vendor/maplibre/maplibre-gl.css?v=0139.1','./vendor/maplibre/maplibre-gl-worker.js?v=0139.1','./manifest.json','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-180.png','./vendor/tesseract/worker/worker.min.js','./vendor/tesseract/core/tesseract-core-lstm.wasm.js','./vendor/tesseract/lang/4.0.0_best_int/por.traineddata.gz']);
+importScripts('./asset-manifest.js');
+const CACHE_PREFIX = self.RotaMotoAssetManifest.cachePrefix;
+const CACHE = self.RotaMotoAssetManifest.cacheName;
+const ASSETS = Object.freeze(self.RotaMotoAssetManifest.assets);
+const OPTIONAL_ASSETS = new Set(self.RotaMotoAssetManifest.optional);
 const assetURLs = new Set(ASSETS.map(asset => new URL(asset, self.registration.scope).href));
 const optionalURLs = new Set([...OPTIONAL_ASSETS].map(asset => new URL(asset, self.registration.scope).href));
 

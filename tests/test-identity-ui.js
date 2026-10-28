@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const assetManifest = require('./helpers/asset-manifest').readAssetManifest();
 const vm = require('node:vm');
 const path = require('node:path');
 const uiPath = path.join(__dirname, '..', 'identity-ui.js');
@@ -71,8 +72,10 @@ assert.match(source, /mfaLocked = Boolean\(session && \(session\.mfaEnrollmentRe
 assert.match(source, /data-mfa-start-status role="alert" aria-live="assertive"/u, 'enrollment errors remain visible outside the hidden confirmation form');
 assert.match(source, /CSRF_INVALID: 'A sessão de segurança foi renovada/u, 'failed CSRF refresh has a clear visible recovery instruction');
 assert.match(source, /function renderMfaQr\(uri\)/u, 'Motoboy renders enrollment QR locally without exposing the otpauth URI in status text');
-assert.match(html, /qr-local\.js\?v=1[\s\S]*identity-ui\.js\?v=0253\.1/u, 'the local QR encoder and versioned identity UI load before MFA setup');
-assert.match(fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8'), /rota-moto-\$\{CACHE_PREFIX\}v43\.50|v43\.50[\s\S]*identity-ui\.js\?v=0253\.1/u, 'Motoboy invalidates its service worker shell with the initial authorization gate');
+assert.match(html, /qr-local\.js\?v=[a-f0-9]{16}[\s\S]*identity-ui\.js\?v=[a-f0-9]{16}/u, 'the local QR encoder and identity UI load before MFA setup with content revisions');
+const serviceWorkerSource=fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8');
+assert.match(serviceWorkerSource, /self\.RotaMotoAssetManifest\.cacheName/u, 'Motoboy derives its atomic cache key from generated asset revisions');
+assert(assetManifest.assets.some(asset=>asset.includes('/identity-ui.js?v=')),'the identity UI is part of the offline shell manifest');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) open = true/u, 'closing the account dialog cannot dismiss MFA or missing-driver authorization gates');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) return;/u, 'background synchronization never starts before MFA and driver authorization');
 assert.match(styles, /body\[data-driver-link-required="true"\] #app,[\s\S]*visibility:\s*hidden/u, 'the operational Motoboy interface is hidden without an active link');

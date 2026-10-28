@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const path = require('node:path');
+const assetManifest = require('./helpers/asset-manifest').readAssetManifest();
 
 async function setup(failPath) {
   const listeners = new Map();
@@ -25,7 +27,9 @@ async function setup(failPath) {
       return new Response(`asset:${url.pathname}${url.search}`, { status: 200 });
     }
   };
-  vm.runInNewContext(fs.readFileSync(require.resolve('../service-worker.js'), 'utf8'), context, { filename: 'service-worker.js' });
+  context.importScripts = () => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'asset-manifest.js'), 'utf8'), context);
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(require.resolve('../service-worker.js'), 'utf8'), context, { filename: 'service-worker.js' });
   return { listeners, stores, origin };
 }
 
@@ -39,27 +43,29 @@ async function run(listener, event = {}) {
   const healthy = await setup('/vendor/maplibre/maplibre-gl-worker.js');
   await run(healthy.listeners.get('install'));
   const [cacheName] = [...healthy.stores.keys()];
-  assert.match(cacheName, /v43\.50$/u);
+  assert.equal(cacheName, assetManifest.cacheName);
   assert.equal([...healthy.stores.get(cacheName).keys()].some(url => url.includes('maplibre-gl-worker.js')), false,
     'optional worker outage does not prevent an offline shell update');
 
   const failed = await setup('/app.js');
-  failed.stores.set('rota-moto-v43.25', new Map([['old-shell', new Response('preserved')]]));
+  failed.stores.set(`${assetManifest.cachePrefix}old-build`, new Map([['old-shell', new Response('preserved')]]));
   await assert.rejects(run(failed.listeners.get('install')), /required shell assets unavailable/u);
-  assert.deepEqual([...failed.stores.keys()], ['rota-moto-v43.25'], 'failed install preserves the active version and discards only staging');
+  assert.deepEqual([...failed.stores.keys()], [`${assetManifest.cachePrefix}old-build`], 'failed install preserves the active version and discards only staging');
 
   const missingMapRuntime = await setup('/vendor/maplibre/rotamoto-map-runtime.js');
-  missingMapRuntime.stores.set('rota-moto-v43.26', new Map([['old-shell', new Response('preserved')]]));
+  missingMapRuntime.stores.set(`${assetManifest.cachePrefix}previous-build`, new Map([['old-shell', new Response('preserved')]]));
   await assert.rejects(run(missingMapRuntime.listeners.get('install')), /required shell assets unavailable/u);
-  assert.deepEqual([...missingMapRuntime.stores.keys()], ['rota-moto-v43.26'], 'map runtime is required for usable map error handling and recovery');
+  assert.deepEqual([...missingMapRuntime.stores.keys()], [`${assetManifest.cachePrefix}previous-build`], 'map runtime is required for usable map error handling and recovery');
 
   let intercepted = false;
-  const unlisted = { request: new Request(`${healthy.origin}/styles.css?v=43.999`), respondWith() { intercepted = true; } };
+  const unlisted = { request: new Request(`${healthy.origin}/styles.css?v=not-the-build-hash`), respondWith() { intercepted = true; } };
   await run(healthy.listeners.get('fetch'), unlisted);
   assert.equal(intercepted, false, 'unlisted versions bypass the shell cache');
-  const exact = { request: new Request(`${healthy.origin}/styles.css?v=43.17`), response: null, respondWith(promise) { exact.response = promise; } };
+  const currentStylesheet = assetManifest.assets.find(asset => asset.includes('/styles.css?v='));
+  const exact = { request: new Request(new URL(currentStylesheet, `${healthy.origin}/`).href), response: null, respondWith(promise) { exact.response = promise; } };
   await run(healthy.listeners.get('fetch'), exact);
-  assert.equal(await (await exact.response).text(), 'asset:/styles.css?v=43.17');
+  const stylesheetUrl = new URL(currentStylesheet, `${healthy.origin}/`);
+  assert.equal(await (await exact.response).text(), `asset:${stylesheetUrl.pathname}${stylesheetUrl.search}`);
   const api = { request: new Request(`${healthy.origin}/api/sync/push`), respondWith() { throw new Error('API must bypass shell cache'); } };
   await run(healthy.listeners.get('fetch'), api);
   console.log('Motoboy service worker atomic installation and exact URL matching: PASS');

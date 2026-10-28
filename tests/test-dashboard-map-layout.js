@@ -8,6 +8,7 @@ const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
 const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 const worker = fs.readFileSync(require.resolve('../service-worker.js'), 'utf8');
 const icon = fs.readFileSync(require.resolve('../favicon.svg'), 'utf8');
+const assetManifest=require('./helpers/asset-manifest').readAssetManifest();
 
 assert.match(views, /grid-template-areas:\s*"intro intro"\s*"map availability"\s*"map presence"/u);
 assert.match(views, /\.home-map-card\s*\{\s*grid-area:\s*map/u);
@@ -17,11 +18,11 @@ assert.match(views, /min-width:\s*0;\s*max-width:\s*100%;\s*min-height:\s*60px/u
 assert.match(app, /new ResizeObserver\(entries/u);
 assert.match(app, /visualViewport\?\.addEventListener\('resize',invalidateVisibleMaps\)/u);
 assert.match(app, /responsiveMapObserver\?\.observe\(container\)/u);
-assert.match(html, /favicon\.svg\?v=0140\.1/u);
-assert.match(html, /pilot-views\.css\?v=0140\.6/u);
-assert.match(worker, /CACHE_PREFIX\}v43\.50/u);
-assert.match(worker, /\.\/favicon\.svg\?v=0140\.1/u);
-assert.match(worker, /\.\/pilot-views\.css\?v=0140\.6/u);
+assert.match(html, /favicon\.svg\?v=[a-f0-9]{16}/u);
+assert.match(html, /pilot-views\.css\?v=[a-f0-9]{16}/u);
+assert.match(worker, /self\.RotaMotoAssetManifest\.cacheName/u);
+assert(assetManifest.assets.some(asset=>asset.includes('/favicon.svg?v=')));
+assert(assetManifest.assets.some(asset=>asset.includes('/pilot-views.css?v=')));
 assert.match(icon, /viewBox="0 0 64 64"/u);
 assert.match(icon, /M32 11c-7\.7 0-14 6\.3-14 14/u);
 assert.match(html, /id="mapActionControls" class="mapActionControls" role="group" aria-label="Controles do mapa"[\s\S]*?id="fullscreenMap"[\s\S]*?id="workOverview"[\s\S]*?<\/div><div id="map">/u);

@@ -32,11 +32,13 @@ for(const field of ['phone','value','address'])assert.equal(ambiguous.fields[fie
 assert(results.every(row=>row.draft.requiresHumanReview),'every result requires human review');
 assert.equal(Pipeline.ASSETS.workerPath,'/vendor/tesseract/worker/worker.min.js');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),worker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+const assetManifest=require('./helpers/asset-manifest').readAssetManifest();
 assert.doesNotMatch(html,/cdn\.jsdelivr\.net\/npm\/tesseract|tessdata\.projectnaptha\.com/iu,'OCR does not load Tesseract/model from CDN');
 for(const asset of ['vendor/tesseract/tesseract.min.js','vendor/tesseract/worker/worker.min.js','vendor/tesseract/core/tesseract-core-lstm.wasm.js','vendor/tesseract/lang/4.0.0_best_int/por.traineddata.gz']){
   assert(fs.statSync(path.join(root,asset)).size>1000,`${asset} is included locally`);
-  assert(worker.includes(`./${asset}`),`${asset} is in offline shell precache`);
+  assert(assetManifest.assets.some(url=>url.startsWith(`./${asset}?v=`)),`${asset} is in the generated offline shell manifest`);
 }
+assert.match(worker,/RotaMotoAssetManifest\.assets/u,'offline shell precache uses the generated manifest');
 assert(metrics.phone.falseFill===0&&metrics.value.falseFill===0&&metrics.address.falseFill===0,'high-impact fields never auto-fill a false positive in corpus');
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
 assert(app.includes("window._ocrDraft&&!$('#ocrReviewConfirmed')?.checked"),'saving an OCR draft requires explicit human confirmation');

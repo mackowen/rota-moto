@@ -1,0 +1,22 @@
+{
+  "appId": "motoboy",
+  "cachePrefix": "rota-moto-",
+  "referenceFiles": ["app.js", "vendor/maplibre/rotamoto-map-runtime.js"],
+  "extraAssets": [
+    "vendor/maplibre/maplibre-gl-worker.js",
+    "vendor/tesseract/worker/worker.min.js",
+    "vendor/tesseract/core/tesseract-core-lstm.wasm.js",
+    "vendor/tesseract/lang/4.0.0_best_int/por.traineddata.gz"
+  ],
+  "optionalAssets": [
+    "vendor/maplibre/maplibre-gl.css",
+    "vendor/maplibre/maplibre-gl-worker.js",
+    "vendor/tesseract/worker/worker.min.js",
+    "vendor/tesseract/core/tesseract-core-lstm.wasm.js",
+    "vendor/tesseract/lang/4.0.0_best_int/por.traineddata.gz",
+    "manifest.json",
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "icons/icon-180.png"
+  ]
+}
