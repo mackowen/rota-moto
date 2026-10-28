@@ -2,7 +2,7 @@
 self.RotaMotoAssetManifest = Object.freeze({
   "appId": "motoboy",
   "cachePrefix": "rota-moto-",
-  "cacheName": "rota-moto-8cb30fcb194958a0",
+  "cacheName": "rota-moto-f8a0e2335131c355",
   "assets": [
     "./",
     "./index.html",
@@ -17,6 +17,7 @@ self.RotaMotoAssetManifest = Object.freeze({
     "./identity-ui.css?v=1580231216f6dd15",
     "./design-system.css?v=8bece0f4b70f2fdf",
     "./pilot-views.css?v=2933bccd62c3631a",
+    "./dialog-service.css?v=c6810acf999235b8",
     "./vendor/leaflet/leaflet.js?v=db49d009c841f5ca",
     "./vendor/maplibre/rotamoto-map-runtime.js?v=13872eabc0bc76c9",
     "./ocr/normalization.js?v=c01714fc2547c74a",
@@ -38,8 +39,9 @@ self.RotaMotoAssetManifest = Object.freeze({
     "./identity-session-guard.js?v=5f2bfea57a4d174e",
     "./location-quality.js?v=951c8e3617593791",
     "./server-update-coordinator.js?v=ece4c98c86dd0c6b",
+    "./dialog-service.js?v=da82b77f2dc0866c",
     "./app.js?v=aaa87137663480ee",
-    "./identity-ui.js?v=714bf11b0797f3bd",
+    "./identity-ui.js?v=e827465d81ce5090",
     "vendor/maplibre/maplibre-gl-worker.js?v=5f1e2f0e1624082b",
     "vendor/tesseract/worker/worker.min.js?v=aca1229639fc9907",
     "vendor/tesseract/core/tesseract-core-lstm.wasm.js?v=8f04aa0cc81e7bde",
