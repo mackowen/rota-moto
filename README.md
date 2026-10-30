@@ -1,5 +1,7 @@
 # Rota Moto v39.6-ui-mobile-fix2
 
+Política permanente dos bancos e fixtures de desenvolvimento: [DEVELOPMENT-DATA-POLICY](DEVELOPMENT-DATA-POLICY.md).
+
 Base: Rota Moto v39.2.
 
 ## Alterações desta versão
