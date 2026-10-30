@@ -2,7 +2,7 @@
 self.RotaMotoAssetManifest = Object.freeze({
   "appId": "motoboy",
   "cachePrefix": "rota-moto-",
-  "cacheName": "rota-moto-f8a0e2335131c355",
+  "cacheName": "rota-moto-ceb72beddfc2f7b5",
   "assets": [
     "./",
     "./index.html",
@@ -13,7 +13,7 @@ self.RotaMotoAssetManifest = Object.freeze({
     "./manifest.json?v=1570feba739650b8",
     "./vendor/leaflet/leaflet.css?v=a783710282418482",
     "./vendor/maplibre/maplibre-gl.css?v=bacba6a85a867fcf",
-    "./styles.css?v=9fa2a7cef9d6dcbc",
+    "./styles.css?v=4f422d087d9594dd",
     "./identity-ui.css?v=1580231216f6dd15",
     "./design-system.css?v=8bece0f4b70f2fdf",
     "./pilot-views.css?v=2933bccd62c3631a",
