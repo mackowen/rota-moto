@@ -66,6 +66,23 @@ vm.runInContext(`${source.slice(start, end)}\nthis.api={scheduleSettingsSync,sav
   assert.equal(Object.hasOwn(context.pendingSettingsDraft, 'theme'), false, 'ACK clears the saved draft');
   assert.equal(context.settingsWriteBusy, false);
 
+  let failNextWrite = true;
+  context.commitSettingsCommand = changes => {
+    writes.push(structuredClone(changes));
+    if (failNextWrite) {
+      failNextWrite = false;
+      return Promise.reject(new Error('offline'));
+    }
+    return Promise.resolve();
+  };
+  context.api.saveAppearanceSetting('accent', '#123456', 'accent');
+  await runNextTimer();
+  assert.equal(context.pendingSettingsDraft.accent, '#123456', 'a failed write keeps the unsaved value available');
+  assert.equal(context.settingsWriteBusy, false, 'a failed write releases the serialization lock');
+  context.api.saveAppearanceSetting('accent', '#654321', 'accent');
+  await runNextTimer();
+  assert.equal(Object.hasOwn(context.pendingSettingsDraft, 'accent'), false, 'retry ACK clears only the saved draft');
+
   console.log('Motoboy settings write serialization: autosave/appearance race, deferred retry and draft ACK PASS');
 })().catch(error => {
   console.error(error);
