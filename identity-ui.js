@@ -9,10 +9,14 @@
   let offlineMode = readLocalMode();
   let invitationKind = 'membership_invitation';
   const sessionReadGuard = window.RotaMotoSessionGuard.createSessionReadGuard();
+  function invalidateSessionReads() {
+    sessionReadGuard.invalidate();
+    window.RotaMotoSessionGuard?.invalidateSessionRead?.();
+  }
   let working = false;
   let mfaStarting = false;
   const codeMessages = {
-    INVALID_CREDENTIALS: 'Email ou senha inválidos.', MFA_REQUIRED: 'Esta conta precisa de um código de verificação. Configure o aplicativo autenticador para entrar.', MFA_PROVIDER_UNAVAILABLE: 'A verificação em duas etapas está temporariamente indisponível. Tente novamente mais tarde.', CSRF_INVALID: 'A sessão de segurança foi renovada. Tente configurar novamente; se o erro continuar, atualize a página.',
+    INVALID_CREDENTIALS: 'Email ou senha inválidos.', CURRENT_PASSWORD_INVALID: 'A senha atual não confere.', PASSWORD_UNCHANGED: 'Escolha uma senha diferente da atual.', MFA_REQUIRED: 'Esta conta precisa de um código de verificação. Configure o aplicativo autenticador para entrar.', MFA_PROVIDER_UNAVAILABLE: 'A verificação em duas etapas está temporariamente indisponível. Tente novamente mais tarde.', CSRF_INVALID: 'A sessão de segurança foi renovada. Tente configurar novamente; se o erro continuar, atualize a página.',
     UNAUTHENTICATED: 'Sua sessão expirou. Entre novamente.', EMAIL_PROVIDER_NOT_CONFIGURED: 'Convites e recuperação ainda dependem da configuração segura de entrega de email.',
     FORBIDDEN: 'Seu perfil não permite esta ação.', LAST_OWNER_REQUIRED: 'A empresa precisa manter ao menos um responsável principal ativo.',
     INVALID_STATE_TRANSITION: 'Esta mudança de estado não é permitida.', EMAIL_DELIVERY_FAILED: 'Não foi possível entregar o convite. Nenhum link utilizável foi enviado.', AUTHENTICATION_REQUIRED: 'Entre na conta existente para aceitar este convite.', CONFLICT: 'A conta já possui um vínculo ou estado incompatível.',
@@ -30,11 +34,13 @@
           <label>Código da empresa<input name="companyId" autocomplete="off" spellcheck="false" aria-describedby="companyHelp" required></label>
           <small id="companyHelp">Use o código recebido no convite. O servidor confirma o vínculo da conta.</small>
           <button class="rm-primary" type="submit">Entrar</button><p data-login-error role="alert" aria-live="polite"></p></form>
-        <div data-authenticated hidden><div class="rm-account-summary"><b data-user-email></b><span data-company-name>Empresa ativa</span><span>Código: <code data-company-id></code></span></div>
+        <div data-authenticated hidden><div class="rm-account-summary"><b data-user-email></b><span data-email-verification></span><span data-company-name>Empresa ativa</span><span>Código: <code data-company-id></code></span></div>
+          <form data-password-change><h2>Senha e acesso</h2><p>Use a senha atual para definir uma nova. Sua sessão neste aparelho continuará ativa; as outras sessões serão encerradas após a confirmação.</p><label>Senha atual<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label><label>Nova senha<input name="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><label>Repita a nova senha<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><button type="submit">Alterar senha</button><p data-password-change-status role="status" aria-live="polite"></p></form>
           <section data-driver-link-required role="status" aria-live="assertive" hidden><h2>Ativação do Motoboy pendente</h2><p>Esta conta está autenticada, mas ainda não possui um vínculo ativo de motorista nesta empresa. Entregas, rotas, localização, comprovantes e ganhos ficam bloqueados até que um administrador conclua o cadastro e o vínculo.</p><p>Se você já foi autorizado em outro restaurante, troque a empresa ativa. Caso contrário, peça ao responsável do restaurante para enviar um convite e associar seu cadastro.</p></section>
           <section data-mfa hidden><h3>Verificação em duas etapas</h3><p data-mfa-status role="status"></p>
-            <p data-mfa-start-status role="alert" aria-live="assertive" aria-atomic="true"></p><button type="button" data-mfa-start>Configurar verificação em duas etapas</button>
-          <form data-mfa-confirm hidden><p>Escaneie o QR Code ou informe a chave manual no aplicativo autenticador. Confirme com o código atual.</p><canvas data-mfa-qr width="208" height="208" role="img" aria-label="QR Code para configurar autenticação em duas etapas"></canvas><label>Chave de configuração<input data-mfa-secret readonly autocomplete="off"></label><label>Código<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></label><button type="submit">Confirmar código</button><p data-mfa-error role="alert"></p></form>
+            <p data-mfa-start-status role="alert" aria-live="assertive" aria-atomic="true"></p><button type="button" data-mfa-start>Configurar verificação em duas etapas</button><button type="button" class="rm-secondary" data-mfa-replace hidden>Substituir autenticador</button>
+          <form data-mfa-replace-verify hidden><p>Para substituir o autenticador, confirme sua senha e um código do autenticador atual. A chave atual nunca é exibida novamente.</p><label>Senha atual<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label><label>Código do autenticador atual<input name="currentMfaCode" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></label><button type="submit">Confirmar identidade</button><button type="button" class="rm-secondary" data-mfa-replace-cancel>Cancelar</button><p data-mfa-replace-status role="alert" aria-live="polite"></p></form>
+          <form data-mfa-confirm hidden><p>Escaneie o QR Code ou informe a nova chave no aplicativo autenticador. Confirme com um código do autenticador novo. A chave será exibida apenas durante esta configuração.</p><canvas data-mfa-qr width="208" height="208" role="img" aria-label="QR Code para configurar autenticação em duas etapas"></canvas><label>Nova chave de configuração<input data-mfa-secret readonly autocomplete="off"></label><label>Código de confirmação<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6"></label><button type="submit">Confirmar novo autenticador</button><button type="button" class="rm-secondary" data-mfa-cancel>Cancelar configuração</button><p data-mfa-error role="alert"></p></form>
             <section data-recovery-codes hidden><h4>Códigos de recuperação</h4><p>Guarde fora deste aparelho. Cada código só pode ser usado uma vez.</p><pre data-recovery-code-list></pre><button type="button" data-recovery-codes-dismiss>Ocultar códigos</button></section>
             <button type="button" data-mfa-regenerate hidden>Gerar novos códigos de recuperação</button>
           </section>
@@ -42,7 +48,7 @@
           <form data-switch><label>Trocar empresa<input name="companyId" autocomplete="off" spellcheck="false" required></label><button type="submit">Confirmar troca</button><p data-switch-error role="alert"></p></form>
           <button type="button" data-logout class="rm-secondary">Sair</button><p data-account-error role="alert" aria-live="polite"></p>
         </div>
-        <details data-recovery><summary>Recuperar acesso</summary><form data-recovery-request><label>Email<input name="email" type="email" autocomplete="email" required maxlength="320"></label><button type="submit">Solicitar recuperação</button><p role="status" data-recovery-status></p></form>
+        <details data-recovery><summary>Recuperar acesso</summary><form data-recovery-request><label>Email<input name="email" type="email" autocomplete="email" required maxlength="320"></label><small>O envio depende da configuração segura de email. Se estiver indisponível, esta tela informará antes de confirmar.</small><button type="submit">Solicitar recuperação por email</button><p role="status" data-recovery-status></p></form>
           <form data-recovery-consume><label>Código recebido<input name="token" autocomplete="one-time-code" required maxlength="43"></label><label>Nova senha<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><button type="submit">Alterar senha</button><p role="status" data-recovery-result></p></form></details>
         <details data-invitation><summary>Aceitar convite</summary><form data-accept-invitation><label>Código do convite<input name="token" required maxlength="43" autocomplete="off"></label><label>Crie sua senha<input name="password" type="password" required minlength="12" maxlength="1024" autocomplete="new-password"></label><button type="submit">Aceitar convite</button><p role="status" data-invitation-result></p></form></details>
         <section data-admin hidden><h2>Administração da empresa</h2><p data-admin-error role="alert" aria-live="polite"></p><button type="button" data-refresh-admin>Atualizar usuários e perfis</button>
@@ -124,7 +130,18 @@
   });
   function setStatus(text) { $('[data-identity-status]').textContent = text; }
   function setBusy(form, busy) { form.querySelectorAll('button').forEach(button => { button.disabled = busy; }); }
+  function clearSensitiveAccountState() {
+    $('[data-password-change]')?.reset();
+    const replacementForm = $('[data-mfa-replace-verify]');
+    if (replacementForm) { replacementForm.reset(); replacementForm.hidden = true; }
+    const enrollmentForm = $('[data-mfa-confirm]');
+    if (enrollmentForm) { enrollmentForm.reset(); enrollmentForm.hidden = true; }
+    clearMfaEnrollment();
+    const recoveryCodes = $('[data-recovery-codes]');
+    if (recoveryCodes) { $('[data-recovery-code-list]').textContent = ''; recoveryCodes.hidden = true; }
+  }
   function showSession(session) {
+    if (!session) clearSensitiveAccountState();
     current = session;
     if (session) { offlineMode = false; writeLocalMode(false); }
     else offlineMode = readLocalMode();
@@ -159,10 +176,12 @@
     if (session) {
       $('[data-user-email]').textContent = session.email;
       $('[data-company-id]').textContent = session.activeCompanyId;
+      $('[data-email-verification]').textContent=session.emailVerified?'Email confirmado':'Email ainda não confirmado';
       try { localStorage.setItem('rotaMoto.activeCompanyHint', session.activeCompanyId); } catch (_) {}
-      const mfaBox=$('[data-mfa]');mfaBox.hidden=!(mfaLocked||session.mfaConfigured);
-      $('[data-mfa-status]').textContent=session.mfaEnrollmentRequired?'Acesso limitado até confirmar o autenticador.':session.mfaConfigured?'Verificação em duas etapas configurada. A chave não pode ser consultada novamente.':'Verificação em duas etapas não configurada.';
-      $('[data-mfa-start]').hidden=!mfaLocked;
+      const mfaBox=$('[data-mfa]');mfaBox.hidden=false;
+      $('[data-mfa-status]').textContent=session.mfaEnrollmentRequired?'Acesso limitado até confirmar o autenticador.':session.mfaConfigured?'Verificação em duas etapas configurada. A chave não pode ser consultada novamente.':'Ative a verificação em duas etapas para adicionar uma proteção à sua conta.';
+      $('[data-mfa-start]').hidden=Boolean(session.mfaConfigured&&!session.mfaEnrollmentRequired);
+      $('[data-mfa-replace]').hidden=!(session.mfaConfigured&&session.mfaVerified&&!session.mfaEnrollmentRequired);
       $('[data-mfa-regenerate]').hidden=!(session.mfaConfigured&&session.mfaVerified&&session.permissions?.includes('company.manage'));
       setStatus(mfaLocked?'Acesso bloqueado · configure e confirme a verificação em duas etapas':driverLinkRequired?'Conta autenticada · vínculo de motoboy necessário':'Sessão ativa');
       $('[data-login-error]').textContent = '';
@@ -212,21 +231,28 @@
   applyMailAction();
   function renderMfaQr(uri){const canvas=$('[data-mfa-qr]'),context=canvas?.getContext('2d'),encoder=window.RotaMotoQRCode;if(!canvas||!context||typeof encoder!=='function')throw new Error('QR local indisponível. Use a chave manual.');const code=new encoder(0,window.RotaMotoQRErrorCorrectLevel?.M??0);code.addData(uri);code.make();const modules=code.getModuleCount(),scale=Math.floor(canvas.width/(modules+8)),offset=Math.floor((canvas.width-modules*scale)/2);context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.fillStyle='#111';for(let row=0;row<modules;row++)for(let column=0;column<modules;column++)if(code.isDark(row,column))context.fillRect(offset+column*scale,offset+row*scale,scale,scale)}
   function clearMfaEnrollment(){const canvas=$('[data-mfa-qr]');canvas?.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);$('[data-mfa-secret]').value=''}
-  $('[data-mfa-start]').addEventListener('click',async()=>{const button=$('[data-mfa-start]'),feedback=$('[data-mfa-start-status]');if(mfaStarting)return;mfaStarting=true;button.disabled=true;button.setAttribute('aria-busy','true');feedback.textContent='';$('[data-mfa-error]').textContent='';$('[data-mfa-status]').textContent='Preparando a configuração…';try{const result=await request('/identity/mfa/enrollment',{method:'POST',body:'{}'});if(typeof result?.secret!=='string'||!result.secret||typeof result?.otpauthUri!=='string'||!result.otpauthUri.startsWith('otpauth://totp/'))throw Object.assign(new Error(),{code:'MFA_ENROLLMENT_INVALID_RESPONSE'});$('[data-mfa-secret]').value=result.secret;$('[data-mfa-confirm]').hidden=false;try{renderMfaQr(result.otpauthUri);$('[data-mfa-status]').textContent='Escaneie o QR Code ou use a chave manual. Confirme com o código atual.'}catch(_){$('[data-mfa-status]').textContent='O QR Code não pôde ser exibido neste aparelho. Use a chave manual abaixo e confirme com o código atual.';feedback.textContent='QR Code indisponível; a chave manual continua disponível.'}$('[data-mfa-confirm] [name=code]').focus()}catch(error){feedback.textContent=error?.code==='MFA_ENROLLMENT_INVALID_RESPONSE'?'O servidor respondeu de forma inesperada. Atualize a página e tente novamente.':message(error);$('[data-mfa-status]').textContent='Não foi possível iniciar a verificação em duas etapas.'}finally{mfaStarting=false;button.disabled=false;button.removeAttribute('aria-busy')}});
-  $('[data-mfa-confirm]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||working)return;working=true;setBusy(form,true);try{const result=await request('/identity/mfa/enrollment/confirm',{method:'POST',body:JSON.stringify({code:form.elements.code.value})});clearMfaEnrollment();form.hidden=true;$('[data-mfa-status]').textContent='Verificação em duas etapas configurada. A chave foi removida desta tela.';$('[data-recovery-code-list]').textContent=result.recoveryCodes.join('\n');$('[data-recovery-codes]').hidden=false;await restore()}catch(error){form.elements.code.value='';$('[data-mfa-error]').textContent=message(error)}finally{working=false;setBusy(form,false)}});
+  async function startMfaEnrollment(button,credentials={}){const feedback=$('[data-mfa-start-status]');if(mfaStarting)return false;mfaStarting=true;host.querySelectorAll('[data-mfa-start],[data-mfa-replace]').forEach(control=>{control.disabled=true;control.setAttribute('aria-busy','true')});feedback.textContent='';$('[data-mfa-error]').textContent='';$('[data-mfa-status]').textContent='Preparando a configuração…';try{const result=await request('/identity/mfa/enrollment',{method:'POST',body:JSON.stringify(credentials)});if(typeof result?.secret!=='string'||!result.secret||typeof result?.otpauthUri!=='string'||!result.otpauthUri.startsWith('otpauth://totp/'))throw Object.assign(new Error(),{code:'MFA_ENROLLMENT_INVALID_RESPONSE'});$('[data-mfa-secret]').value=result.secret;$('[data-mfa-start]').hidden=true;$('[data-mfa-replace]').hidden=true;$('[data-mfa-replace-verify]').hidden=true;const form=$('[data-mfa-confirm]');form.hidden=false;try{renderMfaQr(result.otpauthUri);$('[data-mfa-status]').textContent='Escaneie o QR Code ou use a nova chave manual. Confirme com um código do autenticador novo.'}catch(_){$('[data-mfa-status]').textContent='O QR Code não pôde ser exibido neste aparelho. Use a nova chave manual abaixo.';feedback.textContent='QR Code indisponível; a chave manual continua disponível.'}form.querySelector('[name=code]').focus();return true}catch(error){feedback.textContent=error?.code==='MFA_ENROLLMENT_INVALID_RESPONSE'?'O servidor respondeu de forma inesperada. Atualize a página e tente novamente.':message(error);$('[data-mfa-status]').textContent='Não foi possível iniciar a verificação em duas etapas.';return false}finally{mfaStarting=false;host.querySelectorAll('[data-mfa-start],[data-mfa-replace]').forEach(control=>{control.disabled=false;control.removeAttribute('aria-busy')})}}
+  $('[data-mfa-start]').addEventListener('click',event=>startMfaEnrollment(event.currentTarget));
+  $('[data-mfa-replace]').addEventListener('click',()=>{const form=$('[data-mfa-replace-verify]');form.hidden=false;$('[data-mfa-replace-status]').textContent='';form.elements.currentPassword.focus()});
+  $('[data-mfa-replace-cancel]').addEventListener('click',()=>{const form=$('[data-mfa-replace-verify]');form.reset();form.hidden=true;$('[data-mfa-replace-status]').textContent=''});
+  $('[data-mfa-replace-verify]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(mfaStarting||form.dataset.saving==='true'||!form.reportValidity())return;form.dataset.saving='true';setBusy(form,true);$('[data-mfa-replace-status]').textContent='';try{const started=await startMfaEnrollment(form.querySelector('[type=submit]'),{currentPassword:form.elements.currentPassword.value,currentMfaCode:form.elements.currentMfaCode.value});if(started){form.reset();form.hidden=true}else $('[data-mfa-replace-status]').textContent=$('[data-mfa-start-status]').textContent}finally{delete form.dataset.saving;setBusy(form,false)}});
+  $('[data-mfa-cancel]').addEventListener('click',async event=>{const button=event.currentTarget;if(mfaStarting||working)return;mfaStarting=true;button.disabled=true;try{const result=await request('/identity/mfa/enrollment/cancel',{method:'POST',body:'{}'});if(result.cancelled!==true&&result.cancelled!==false)throw Object.assign(new Error(),{code:'MFA_ENROLLMENT_INVALID_RESPONSE'});invalidateSessionReads();clearMfaEnrollment();$('[data-mfa-confirm]').reset();$('[data-mfa-confirm]').hidden=true;$('[data-mfa-start-status]').textContent='';await restore();$('[data-mfa-status]').textContent=result.cancelled?(current?.mfaConfigured?'Configuração cancelada. O autenticador atual continua ativo.':'Configuração cancelada.'):'Não havia uma configuração pendente para cancelar.'}catch(error){$('[data-mfa-start-status]').textContent=message(error)}finally{mfaStarting=false;button.disabled=false}});
+  $('[data-mfa-confirm]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||working)return;working=true;setBusy(form,true);try{const result=await request('/identity/mfa/enrollment/confirm',{method:'POST',body:JSON.stringify({code:form.elements.code.value})});invalidateSessionReads();clearMfaEnrollment();form.hidden=true;$('[data-recovery-code-list]').textContent=result.recoveryCodes.join('\n');$('[data-recovery-codes]').hidden=false;await restore();$('[data-mfa-status]').textContent='Verificação em duas etapas confirmada. Guarde os novos códigos de recuperação; a chave não poderá ser consultada novamente.'}catch(error){form.elements.code.value='';$('[data-mfa-error]').textContent=message(error)}finally{working=false;setBusy(form,false)}});
   $('[data-recovery-codes-dismiss]').addEventListener('click',()=>{$('[data-recovery-code-list]').textContent='';$('[data-recovery-codes]').hidden=true});
   $('[data-mfa-regenerate]').addEventListener('click',async event=>{const button=event.currentTarget;if(working)return;working=true;button.disabled=true;try{const result=await request('/identity/mfa/recovery-codes',{method:'POST',body:'{}'});$('[data-recovery-code-list]').textContent=result.recoveryCodes.join('\n');$('[data-recovery-codes]').hidden=false}catch(error){$('[data-mfa-error]').textContent=message(error)}finally{working=false;button.disabled=false}});
+  $('[data-password-change]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(form.dataset.saving==='true')return;const newPassword=form.elements.newPassword.value,confirmation=form.elements.confirmPassword;confirmation.setCustomValidity(confirmation.value===newPassword?'':'As duas novas senhas precisam ser iguais.');if(!form.reportValidity())return;confirmation.setCustomValidity('');form.dataset.saving='true';setBusy(form,true);const feedback=$('[data-password-change-status]');feedback.textContent='';try{const result=await request('/identity/password/change',{method:'POST',body:JSON.stringify({currentPassword:form.elements.currentPassword.value,newPassword})});if(result?.changed!==true)throw Object.assign(new Error(),{code:'INVALID_RESPONSE'});form.reset();feedback.textContent='Senha atualizada. As outras sessões foram encerradas.'}catch(error){feedback.textContent=message(error)}finally{delete form.dataset.saving;setBusy(form,false)}});
   $('[data-login] [name=companyId]').value = hintedCompany();
   $('.rm-account-trigger').addEventListener('click', () => setOpen(panel.hidden));
   $('[data-close]').addEventListener('click', () => { if (current || offlineMode) setOpen(false); });
   $('[data-login]').addEventListener('submit', async event => {
     event.preventDefault(); const form = event.currentTarget; if (working || !form.reportValidity()) return;
-    sessionReadGuard.invalidate();
+    invalidateSessionReads();
     working = true; setBusy(form, true); $('[data-login-error]').textContent = ''; setStatus('Autenticando…');
     const data = new FormData(form); const password = data.get('password');
     try {
       const body = { email: String(data.get('email')).trim(), password: String(password), ...(data.get('companyId') ? { companyId: String(data.get('companyId')).trim() } : {}), ...(data.get('mfaCode') ? { mfaCode: String(data.get('mfaCode')).trim() } : {}) };
       const result = await request('/identity/login', { method: 'POST', body: JSON.stringify(body) });
+      invalidateSessionReads();
       csrf = result.csrfToken; form.elements.password.value = ''; form.elements.mfaCode.value = ''; $('[data-mfa-label]').hidden = true;
       const session = await restore();
       if (!session) throw Object.assign(new Error(), { code: 'UNAUTHENTICATED' });
@@ -234,18 +260,19 @@
     } catch (error) { if (error.code === 'MFA_REQUIRED') { $('[data-mfa-label]').hidden = false; form.elements.mfaCode.focus(); } else { form.elements.password.value = ''; form.elements.mfaCode.value = ''; $('[data-mfa-label]').hidden = true; } $('[data-login-error]').textContent = message(error); setStatus('Não foi possível autenticar'); }
     finally { working = false; setBusy(form, false); }
   });
-  $('[data-offline]').addEventListener('click', () => { sessionReadGuard.invalidate(); offlineMode = true; writeLocalMode(true); updateTriggerLabel(); const appRoot = applicationRoot(); if (appRoot) { appRoot.inert = false; appRoot.setAttribute('aria-hidden', 'false'); } host.dataset.gated = 'false'; setStatus('Sem conta do servidor · dados deste aparelho'); setOpen(false); });
+  $('[data-offline]').addEventListener('click', () => { invalidateSessionReads(); offlineMode = true; writeLocalMode(true); updateTriggerLabel(); const appRoot = applicationRoot(); if (appRoot) { appRoot.inert = false; appRoot.setAttribute('aria-hidden', 'false'); } host.dataset.gated = 'false'; setStatus('Sem conta do servidor · dados deste aparelho'); setOpen(false); });
   $('[data-switch]').addEventListener('submit', async event => {
     event.preventDefault(); const form = event.currentTarget; if (working || !form.reportValidity()) return;
+    invalidateSessionReads();
     working = true; setBusy(form, true); $('[data-switch-error]').textContent = '';
-    try { await request('/identity/tenant', { method: 'POST', body: JSON.stringify({ companyId: form.elements.companyId.value.trim() }) }); await restore(); await syncAfterAuthentication(); }
+    try { await request('/identity/tenant', { method: 'POST', body: JSON.stringify({ companyId: form.elements.companyId.value.trim() }) }); invalidateSessionReads(); await restore(); await syncAfterAuthentication(); }
     catch (error) { $('[data-switch-error]').textContent = message(error); }
     finally { working = false; setBusy(form, false); }
   });
   $('[data-logout]').addEventListener('click', async () => {
     if (working) return; working = true;
-    sessionReadGuard.invalidate();
-    try { await request('/identity/logout', { method: 'POST', body: '{}' }); csrf = null; current = null; await window.RotaMotoSync?.clearSession?.().catch(() => {}); showSession(null); setOpen(true); }
+    invalidateSessionReads();
+    try { await request('/identity/logout', { method: 'POST', body: '{}' }); invalidateSessionReads(); csrf = null; current = null; await window.RotaMotoSync?.clearSession?.().catch(() => {}); showSession(null); setOpen(true); }
     catch (error) { $('[data-account-error]').textContent = message(error); }
     finally { working = false; }
   });

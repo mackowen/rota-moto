@@ -2,7 +2,7 @@
 self.RotaMotoAssetManifest = Object.freeze({
   "appId": "motoboy",
   "cachePrefix": "rota-moto-",
-  "cacheName": "rota-moto-f5c0ae2c2305c501",
+  "cacheName": "rota-moto-62ec598d3963a4c2",
   "assets": [
     "./",
     "./index.html",
@@ -36,12 +36,12 @@ self.RotaMotoAssetManifest = Object.freeze({
     "./qr-decoder.js?v=bc40c8a15196236b",
     "./delivery-confirmation.js?v=e0b4110f8bdc76ae",
     "./qr-local.js?v=74e1ec4544e0e0ea",
-    "./identity-session-guard.js?v=5f2bfea57a4d174e",
+    "./identity-session-guard.js?v=a756dc6c863d76b9",
     "./location-quality.js?v=951c8e3617593791",
     "./server-update-coordinator.js?v=ece4c98c86dd0c6b",
     "./dialog-service.js?v=da82b77f2dc0866c",
     "./app.js?v=a2c0f621e6cc9910",
-    "./identity-ui.js?v=e827465d81ce5090",
+    "./identity-ui.js?v=6a721e435d0f7928",
     "vendor/maplibre/maplibre-gl-worker.js?v=5f1e2f0e1624082b",
     "vendor/tesseract/worker/worker.min.js?v=aca1229639fc9907",
     "vendor/tesseract/core/tesseract-core-lstm.wasm.js?v=8f04aa0cc81e7bde",
