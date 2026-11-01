@@ -9,6 +9,7 @@ const uiPath = path.join(__dirname, '..', 'identity-ui.js');
 const htmlPath = path.join(__dirname, '..', 'index.html');
 const source = fs.readFileSync(uiPath, 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+assert.doesNotMatch(appSource, /closeMoreMenu/u, 'Escape handling does not call a navigation menu that does not exist in Motoboy');
 const locationValidatorSource = appSource.match(/^function validCompanySettingsSnapshot\([^\n]+$/mu)?.[0];
 const locationSummarySource = appSource.match(/^function companyOperationalLocationSummary\([^\n]+$/mu)?.[0];
 assert(locationValidatorSource && locationSummarySource, 'Company snapshot validation and location presentation helpers exist');
@@ -35,6 +36,41 @@ assert.match(appSource, /window\.addEventListener\('pageshow',[\s\S]{0,100}resum
   'Motoboy also reconciles after page restoration');
 const html = fs.readFileSync(htmlPath, 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '..', 'identity-ui.css'), 'utf8');
+
+const accountMarkup = source.match(/accountPage\.innerHTML = `([\s\S]*?)`;/u)?.[1] || '';
+assert(accountMarkup, 'Motoboy account settings overview has a dedicated semantic template');
+assert.match(accountMarkup, /data-account-overview[\s\S]*Minha conta[\s\S]*Senha e acesso[\s\S]*Verificação em duas etapas[\s\S]*Códigos de recuperação[\s\S]*Empresas vinculadas[\s\S]*Convites[\s\S]*Sessões/u,
+  'Motoboy overview presents compact account and security summaries');
+assert.doesNotMatch(accountMarkup, /<form\b/u, 'Motoboy keeps password, MFA and company forms outside the overview');
+assert.match(accountMarkup, /<dialog[^>]*data-account-dialog[^>]*aria-modal="true"[^>]*aria-labelledby/u, 'Motoboy account actions use one accessible modal dialog');
+assert.equal((accountMarkup.match(/data-account-panel="/gu) || []).length, 6, 'Motoboy dialog separates each operation into an exclusive panel');
+assert.match(source, /function openAccountPageOverlay[\s\S]*?accountPage\.setAttribute\('aria-modal', 'true'\)[\s\S]*?app\.inert = true/u,
+  'Motoboy account management is a modal page that makes the operational app inert');
+assert.match(source, /id="rmAccountPageHeading"[\s\S]*?accountPage\.setAttribute\('aria-labelledby', 'rmAccountPageHeading'\)/u,
+  'the Motoboy account overlay has an accessible name linked to its page heading');
+assert.match(source, /function closeAccountPageOverlay[\s\S]*?accountPage\.removeAttribute\('aria-modal'\)[\s\S]*?accountDialogReturnFocus\.focus\(\)/u,
+  'closing the account page restores app access and keyboard focus');
+assert.match(source, /accountPage\.addEventListener\('keydown',[\s\S]*?event\.key === 'Escape'[\s\S]*?event\.key !== 'Tab'/u,
+  'the Motoboy account page supports Escape and contains keyboard focus');
+assert.match(source, /function accountPanelHasDraft[\s\S]*?showAccountDiscardPrompt[\s\S]*?function closeAccountDialog/u,
+  'Motoboy warns before discarding unsaved account form drafts');
+assert.match(source, /accountDialogInitialDraft = accountPanelFormSnapshot\(panelName\)[\s\S]*?function accountPanelFormSnapshot[\s\S]*?accountPanelFormSnapshot\(panelName\) !== accountDialogInitialDraft/u,
+  'prefilled company context is not treated as a user edit');
+assert.match(source, /data-recovery-codes-dismiss[\s\S]*?else closeAccountDialog\(true\)/u,
+  'dismissing one-time recovery codes closes the isolated account dialog after delivery');
+assert.match(source, /syncAccountDialogActions\(\)[\s\S]*?pendingEnrollment[\s\S]*?identityStep/u,
+  'the MFA identity and enrollment steps are isolated before the next state opens');
+assert.match(source, /data-account-discard-confirm[\s\S]*?accountPanel\('discard'\)\.hidden = true[\s\S]*?closeAccountDialog\(true\)/u,
+  'confirming draft disposal closes the intended panel and dialog');
+assert.match(source, /accountDialog\?\.addEventListener\('close',[\s\S]*?if \(accountDialog\.open\) return;/u,
+  'a delayed close event cannot reset the state of a newly reopened account dialog');
+assert.match(styles, /\.rm-account-settings-page--overlay\s*\{[^}]*position:fixed[^}]*safe-area-inset/u,
+  'Motoboy account page overlay respects the viewport and safe areas');
+assert.match(styles, /\.rm-account-dialog-body\s*\{[^}]*overflow:auto/u, 'Motoboy long forms scroll inside the dialog');
+assert.match(styles, /\.rm-account-dialog-footer\s*\{[^}]*safe-area-inset-bottom/u, 'Motoboy dialog actions respect the mobile safe area');
+assert.match(styles, /\.rm-account-dialog-body\s*\[hidden\]\s*\{\s*display:none\s*!important/u,
+  'CSS cannot visually override the hidden state of another account-dialog step');
+assert.doesNotMatch(source, /window\.(?:confirm|alert|prompt)\s*\(/u, 'Motoboy account flows do not use native JavaScript dialogs');
 
 assert.match(html, /<div class="app" inert aria-hidden="true">/u, 'operational screens start inert until identity and Driver authorization are resolved');
 
