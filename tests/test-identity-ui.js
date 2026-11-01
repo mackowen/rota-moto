@@ -39,9 +39,25 @@ const styles = fs.readFileSync(path.join(__dirname, '..', 'identity-ui.css'), 'u
 
 const accountMarkup = source.match(/accountPage\.innerHTML = `([\s\S]*?)`;/u)?.[1] || '';
 assert(accountMarkup, 'Motoboy account settings overview has a dedicated semantic template');
-assert.match(accountMarkup, /data-account-overview[\s\S]*Minha conta[\s\S]*Senha e acesso[\s\S]*Verificação em duas etapas[\s\S]*Códigos de recuperação[\s\S]*Empresas vinculadas[\s\S]*Convites[\s\S]*Sessões/u,
-  'Motoboy overview presents compact account and security summaries');
+assert.match(accountMarkup, /data-account-overview[\s\S]*Minha conta[\s\S]*aria-labelledby="rmAccountSecurityTitle"[\s\S]*Segurança[\s\S]*data-account-open="password"[\s\S]*data-account-open="mfa"[\s\S]*data-account-open="recovery-codes"[\s\S]*aria-labelledby="rmAccountAccessTitle"[\s\S]*Empresas e acesso[\s\S]*data-account-open="companies"[\s\S]*data-account-open="invitation"[\s\S]*data-account-open="logout"/u,
+  'Motoboy compact overview groups security, company access and session actions');
+assert.equal((accountMarkup.match(/class="rm-account-setting-row(?: rm-account-setting-row--session)?"/gu) || []).length, 6,
+  'Motoboy preserves each account operation as a full-row button');
+assert.match(accountMarkup, /data-account-open="mfa"[\s\S]*aria-haspopup="dialog"[\s\S]*data-account-mfa-summary/u,
+  'Motoboy MFA row shows the current state and opens its existing accessible dialog');
+assert.match(accountMarkup, /rm-account-setting-row--session[\s\S]*data-account-open="logout"/u,
+  'Motoboy logout remains visually separated');
+assert.doesNotMatch(accountMarkup, /rm-account-settings-card|<article\b/u,
+  'Motoboy overview no longer uses oversized setting cards');
 assert.doesNotMatch(accountMarkup, /<form\b/u, 'Motoboy keeps password, MFA and company forms outside the overview');
+assert.match(styles, /\.rm-account-settings-page \.rm-account-setting-row\s*\{[^}]*min-height:\s*58px/su,
+  'Motoboy compact setting rows keep comfortable touch targets');
+assert.match(styles, /\.rm-account-setting-row:focus-visible|\.rm-account-settings-page button:focus-visible/u,
+  'Motoboy compact setting rows retain visible keyboard focus');
+assert.match(styles, /\.rm-account-setting-icon\s*\{[^}]*background:\s*var\(--accent-soft,\s*var\(--accent-bg/u,
+  'Motoboy account row icons follow the application accent token in both themes');
+assert.match(styles, /\.rm-account-setting-title\s*\{\s*color:\s*var\(--rm-id-text\)/u,
+  'Motoboy setting titles use the semantic text color');
 assert.match(accountMarkup, /<dialog[^>]*data-account-dialog[^>]*aria-modal="true"[^>]*aria-labelledby/u, 'Motoboy account actions use one accessible modal dialog');
 assert.equal((accountMarkup.match(/data-account-panel="/gu) || []).length, 6, 'Motoboy dialog separates each operation into an exclusive panel');
 assert.match(source, /function openAccountPageOverlay[\s\S]*?accountPage\.setAttribute\('aria-modal', 'true'\)[\s\S]*?app\.inert = true/u,
