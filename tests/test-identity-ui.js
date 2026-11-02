@@ -137,7 +137,7 @@ assert.match(serviceWorkerSource, /self\.RotaMotoAssetManifest\.cacheName/u, 'Mo
 assert(assetManifest.assets.some(asset=>asset.includes('/identity-ui.js?v=')),'the identity UI is part of the offline shell manifest');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) open = true/u, 'closing the account dialog cannot dismiss MFA or missing-driver authorization gates');
 assert.match(source, /if \(mfaLocked \|\| driverLinkRequired\) return;/u, 'background synchronization never starts before MFA and driver authorization');
-assert.match(styles, /body\[data-driver-link-required="true"\] #app,[\s\S]*visibility:\s*hidden/u, 'the operational Motoboy interface is hidden without an active link');
+assert.match(styles, /body\[data-driver-link-required="true"\] #app,[\s\S]*display:\s*none\s*!important/u, 'the operational Motoboy interface is removed from layout without an active link');
 assert.match(source, /Ativação do Motoboy pendente/u, 'unlinked identities receive a clear activation state');
 assert.doesNotMatch(source, /data-sync/u, 'the identity panel contains no operational sync action');
 assert.match(source, /\/motoboy\/domain\/drivers\//u, 'restored linked sessions verify active Driver authorization with the server');

@@ -93,7 +93,7 @@ body[data-driver-link-required="true"] .rm-identity-panel {
   box-shadow: none;
 }
 body[data-driver-link-required="true"] #app,
-body[data-driver-link-required="true"] .app { visibility: hidden !important; pointer-events: none !important; }
+body[data-driver-link-required="true"] .app { display: none !important; }
 #rmIdentityRoot [data-driver-link-required] {
   display:grid;
   gap:10px;
