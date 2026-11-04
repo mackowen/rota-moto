@@ -9,6 +9,14 @@ const uiPath = path.join(__dirname, '..', 'identity-ui.js');
 const htmlPath = path.join(__dirname, '..', 'index.html');
 const source = fs.readFileSync(uiPath, 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const loginMarkup = source.match(/<form data-login[\s\S]*?<\/form>/u)?.[0] || '';
+assert.doesNotMatch(loginMarkup, /name="companyId"/u, 'Motoboy login never asks for a technical company identifier');
+assert.match(source, /data-login-context[\s\S]*Onde deseja continuar\?[\s\S]*platformAdmin/u,
+  'multi-company and global-admin accounts receive a post-authentication context chooser');
+assert.match(source, /código \$\{shortCodes\[index\]\.slice\(-codeLength\)\}/u,
+  'duplicate company names have a distinguishable, user-facing short code');
+assert.doesNotMatch(source, /hintedCompany\(\)|data-login\] \[name=companyId\]|localStorage\.getItem\(['"]rotaMoto\.activeCompanyHint/u,
+  'Motoboy login never trusts a company hint persisted in the browser');
 assert.doesNotMatch(appSource, /closeMoreMenu/u, 'Escape handling does not call a navigation menu that does not exist in Motoboy');
 const locationValidatorSource = appSource.match(/^function validCompanySettingsSnapshot\([^\n]+$/mu)?.[0];
 const locationSummarySource = appSource.match(/^function companyOperationalLocationSummary\([^\n]+$/mu)?.[0];

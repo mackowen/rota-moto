@@ -31,9 +31,9 @@
         <form data-login novalidate><h2>Entrar</h2><label>Email<input name="email" type="email" autocomplete="username" required maxlength="320"></label>
           <label>Senha<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
           <label data-mfa-label hidden>Código de verificação ou recuperação<input name="mfaCode" autocomplete="one-time-code" minlength="6" maxlength="128"></label>
-          <label>Código da empresa<input name="companyId" autocomplete="off" spellcheck="false" aria-describedby="companyHelp" required></label>
-          <small id="companyHelp">Use o código recebido no convite. O servidor confirma o vínculo da conta.</small>
           <button class="rm-primary" type="submit">Entrar</button><p data-login-error role="alert" aria-live="polite"></p></form>
+        <section data-login-context hidden><h2>Onde deseja continuar?</h2><p>Escolha uma empresa autorizada para esta conta. O servidor confirma a escolha.</p><form data-login-context-form><label>Empresa<select name="context" required></select></label><button class="rm-primary" type="submit">Continuar</button><p data-login-context-error role="alert"></p></form><button type="button" data-login-context-cancel>Cancelar e sair</button></section>
+        <section data-platform-admin-context hidden><h2>Administração RotaMoto</h2><p>Esta conta possui acesso administrativo global. O contexto Motoboy não abrirá dados de empresa automaticamente.</p><button type="button" data-admin-business-context>Selecionar empresa autorizada</button></section>
         <div data-authenticated hidden><div class="rm-account-summary"><b data-user-email></b><span data-email-verification></span><span data-company-name>Empresa ativa</span><span>Código: <code data-company-id></code></span></div>
           <form data-password-change><h2>Senha e acesso</h2><p>Use a senha atual para definir uma nova. Sua sessão neste aparelho continuará ativa; as outras sessões serão encerradas após a confirmação.</p><label>Senha atual<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="1024"></label><label>Nova senha<input name="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><label>Repita a nova senha<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label><button type="submit">Alterar senha</button><p data-password-change-status role="status" aria-live="polite"></p></form>
           <section data-driver-link-required role="status" aria-live="assertive" hidden><h2>Ativação do Motoboy pendente</h2><p>Esta conta está autenticada, mas ainda não possui um vínculo ativo de motorista nesta empresa. Entregas, rotas, localização, comprovantes e ganhos ficam bloqueados até que um administrador conclua o cadastro e o vínculo.</p><p>Se você já foi autorizado em outro restaurante, troque a empresa ativa. Caso contrário, peça ao responsável do restaurante para enviar um convite e associar seu cadastro.</p></section>
@@ -443,6 +443,11 @@
   accountPage.querySelector('[data-account-page-close]')?.addEventListener('click', () => closeAccountPageOverlay());
   const applicationRoot = () => document.querySelector('#app') || document.querySelector('.app');
   let mfaLocked = false;
+  let platformAdminContext = null;
+  let pendingLoginCompanyId = '';
+  let pendingLoginPlatformAdmin = false;
+  let loginContextCompanies = [];
+  let contextFromAdmin = false;
   let driverLinkRequired = false;
   const appKind = document.currentScript?.dataset.app || 'restaurante';
   function updateTriggerLabel() {
@@ -456,6 +461,33 @@
   }
   if (appKind !== 'restaurante') $('[data-admin]').remove();
   function message(error) { return codeMessages[error?.code] || (error?.network ? codeMessages.NETWORK : 'Não foi possível concluir. Revise os dados e tente novamente.'); }
+  function presentLoginContext(companies, isPlatformAdmin, { defaultAdmin = true, fromAdmin = false } = {}) {
+    const section = $('[data-login-context]'), form = $('[data-login-context-form]'), select = form?.elements.context;
+    if (!section || !form || !select) throw Object.assign(new Error(), { code: 'INVALID_RESPONSE' });
+    loginContextCompanies = companies.filter(company => company && typeof company.companyId === 'string' && typeof company.name === 'string');
+    if (!loginContextCompanies.length) throw Object.assign(new Error(), { code: 'INVALID_RESPONSE' });
+    const duplicates = new Map();
+    for (const company of loginContextCompanies) { const key=company.name.trim().toLocaleLowerCase(); duplicates.set(key,(duplicates.get(key)||0)+1); }
+    select.replaceChildren();
+    if (isPlatformAdmin) select.add(new Option('Administração RotaMoto','__platform_admin_context__'));
+    const shortCodes=loginContextCompanies.map(company=>company.companyId.replace(/[^a-z0-9]/giu,'').toLocaleUpperCase());
+    loginContextCompanies.forEach((company,index)=>{const key=company.name.trim().toLocaleLowerCase();let codeLength=6;while(shortCodes.some((code,codeIndex)=>codeIndex!==index&&code.slice(-codeLength)===shortCodes[index].slice(-codeLength))&&codeLength<shortCodes[index].length)codeLength+=1;const label=duplicates.get(key)>1?`${companyNameForDisplay(company)} · código ${shortCodes[index].slice(-codeLength)}`:companyNameForDisplay(company);select.add(new Option(label,company.companyId))});
+    select.value=isPlatformAdmin&&defaultAdmin?'__platform_admin_context__':(fromAdmin?'':pendingLoginCompanyId)||loginContextCompanies[0].companyId;
+    section.hidden=false;$('[data-login]').hidden=true;$('[data-platform-admin-context]').hidden=true;$('[data-login-context-error]').textContent='';contextFromAdmin=fromAdmin;setOpen(true);select.focus();
+  }
+  async function finishLoginContext(choice) {
+    const adminChoice=choice==='__platform_admin_context__';
+    if(adminChoice&&!current?.platformAdmin&&!pendingLoginPlatformAdmin)throw Object.assign(new Error(),{code:'FORBIDDEN'});
+    if(!adminChoice){const company=loginContextCompanies.find(item=>item.companyId===choice&&item.canSwitch!==false);if(!company)throw Object.assign(new Error(),{code:'FORBIDDEN'});const activeId=current?.activeCompanyId||pendingLoginCompanyId;if(activeId!==choice)await request('/identity/tenant',{method:'POST',body:JSON.stringify({companyId:choice})})}
+    platformAdminContext=adminChoice;$('[data-login-context]').hidden=true;pendingLoginCompanyId='';pendingLoginPlatformAdmin=false;contextFromAdmin=false;
+    const session=await restore();if(!session)throw Object.assign(new Error(),{code:'UNAUTHENTICATED'});
+    if(adminChoice){$('[data-platform-admin-context]').hidden=false;setStatus('Contexto administrativo global · operação empresarial não selecionada');setOpen(true);return}
+    if(session.mfaEnrollmentRequired){setOpen(true);$('[data-mfa-start]')?.focus();return}
+    await syncAfterAuthentication();setOpen(false);
+  }
+  $('[data-login-context-form]')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(form.dataset.saving==='true'||!form.reportValidity())return;form.dataset.saving='true';setBusy(form,true);$('[data-login-context-error]').textContent='';try{await finishLoginContext(form.elements.context.value)}catch(error){$('[data-login-context-error]').textContent=message(error)}finally{delete form.dataset.saving;setBusy(form,false)}});
+  $('[data-login-context-cancel]')?.addEventListener('click',async()=>{if(contextFromAdmin&&current?.platformAdmin){$('[data-login-context]').hidden=true;contextFromAdmin=false;platformAdminContext=true;showSession(current);setOpen(true);return}try{await request('/identity/logout',{method:'POST',body:'{}'})}catch(_){}invalidateSessionReads();csrf=null;current=null;window.RotaMotoSessionGuard?.clearCsrfToken();pendingLoginCompanyId='';pendingLoginPlatformAdmin=false;loginContextCompanies=[];$('[data-login-context]').hidden=true;showSession(null);setOpen(true)});
+  $('[data-admin-business-context]')?.addEventListener('click',async()=>{try{await loadLinkedCompanies();if(!linkedCompanies.length)throw Object.assign(new Error(),{code:'INVALID_RESPONSE'});presentLoginContext(linkedCompanies.filter(company=>company.canSwitch),true,{defaultAdmin:false,fromAdmin:true})}catch(error){$('[data-login-context-error]').textContent=message(error)}});
   async function syncAfterAuthentication() {
     if (mfaLocked || driverLinkRequired) return;
     try {
@@ -480,7 +512,7 @@
   let previousFocus = null;
   function placeTrigger() {
     const app = applicationRoot();
-    const anchor = current || offlineMode ? app?.querySelector('.top') : null;
+    const anchor = current && !platformAdminContext || offlineMode ? app?.querySelector('.top') : null;
     const parent = anchor || host;
     if (trigger.parentElement !== parent) parent.append(trigger);
     trigger.classList.toggle('rm-account-trigger--inline', Boolean(anchor));
@@ -529,6 +561,8 @@
   }
   function showSession(session) {
     if (!session) clearSensitiveAccountState();
+    if (session && platformAdminContext === null) platformAdminContext = Boolean(session.platformAdmin);
+    if (!session) { platformAdminContext = null; try { localStorage.removeItem('rotaMoto.activeCompanyHint'); } catch (_) {} }
     current = session;
     if (session) { offlineMode = false; writeLocalMode(false); }
     else offlineMode = readLocalMode();
@@ -544,8 +578,11 @@
     if (membersNote) membersNote.hidden = Boolean(session?.permissions?.includes('members.read'));
     mfaLocked = Boolean(session && (session.mfaEnrollmentRequired || (session.mfaRequired && !session.mfaVerified)));
     driverLinkRequired = Boolean(session && appKind === 'motoboy' && !session.driverId);
+    const platformContext = Boolean(session?.platformAdmin && platformAdminContext === true);
+    window.RotaMotoPlatformAdminContext = platformContext;
+    $('[data-platform-admin-context]').hidden = !platformContext;
     if (!session || driverLinkRequired) {
-      if (!session) { linkedCompaniesRequestId += 1; linkedCompaniesLoad = null; linkedCompanies = []; requestedCompanySwitchId = ''; }
+      if (!session) { linkedCompaniesRequestId += 1; linkedCompaniesLoad = null; linkedCompanies = []; requestedCompanySwitchId = ''; loginContextCompanies = []; $('[data-login-context]').hidden = true; }
       closeAccountDialog(true);
       if (accountPageOverlayOpen) { accountPageOverlayOpen = false; accountPage.hidden = true; accountPage.classList.remove('rm-account-settings-page--overlay'); accountPage.removeAttribute('role'); accountPage.removeAttribute('aria-modal'); accountPage.removeAttribute('aria-labelledby'); delete document.body.dataset.accountSettingsOpen; }
     }
@@ -553,7 +590,7 @@
     const appRoot = applicationRoot();
     const accountPageModal = Boolean(accountPageOverlayOpen && session && !mfaLocked && !driverLinkRequired);
     const appReady = appKind !== 'motoboy' || window.RotaMotoAppReady === true;
-    const appAuthorized = Boolean(session && !mfaLocked && !driverLinkRequired && appReady);
+    const appAuthorized = Boolean(session && !mfaLocked && !driverLinkRequired && !platformContext && appReady);
     if (appRoot) { appRoot.hidden = !appAuthorized; appRoot.inert = !appAuthorized || accountPageModal; appRoot.setAttribute('aria-hidden', String(!appAuthorized || accountPageModal)); }
     document.body.dataset.mfaLocked = String(mfaLocked);
     document.body.dataset.driverLinkRequired = String(driverLinkRequired);
@@ -580,7 +617,6 @@
       $('[data-company-name]').textContent = companyLabel;
       $('[data-account-summary-company]').textContent = `Empresa ativa · ${companyLabel}`;
       $('[data-account-mfa-summary]').textContent = session.mfaEnrollmentRequired ? 'Configuração pendente' : session.mfaConfigured ? 'Ativa' : 'Inativa';
-      try { localStorage.setItem('rotaMoto.activeCompanyHint', session.activeCompanyId); } catch (_) {}
       const mfaBox=$('[data-mfa]');mfaBox.hidden=false;
       $('[data-mfa-status]').textContent=session.mfaEnrollmentRequired?'Acesso limitado até confirmar o autenticador.':session.mfaConfigured?'Verificação em duas etapas configurada. A chave não pode ser consultada novamente.':'Ative a verificação em duas etapas para adicionar uma proteção à sua conta.';
       $('[data-mfa-start]').hidden=Boolean(session.mfaConfigured&&!session.mfaEnrollmentRequired);
@@ -591,6 +627,7 @@
       setStatus(mfaLocked?'Acesso bloqueado · configure e confirme a verificação em duas etapas':driverLinkRequired?'Conta autenticada · vínculo de motoboy necessário':'Sessão ativa');
       $('[data-login-error]').textContent = '';
       if (!mfaLocked && adminPanel && !adminPanel.hidden) loadAdmin().catch(error => { $('[data-admin-error]').textContent = message(error); });
+      if (platformContext && appKind === 'motoboy') { setStatus('Contexto administrativo global · selecione um vínculo para operar como motoboy'); setOpen(true); }
     } else {
       setStatus(offlineMode ? 'Sem conta do servidor · dados deste aparelho' : navigator.onLine === false ? 'Sem conexão · usando dados deste aparelho' : 'Entre para acessar sua conta.');
     }
@@ -636,7 +673,6 @@
       return null;
     }
   }
-  function hintedCompany() { try { return localStorage.getItem('rotaMoto.activeCompanyHint') || ''; } catch (_) { return ''; } }
   function applyMailAction(){let params;try{params=new URLSearchParams(location.hash.slice(1))}catch(_){return}const action=params.get('action'),token=params.get('token');if(!token||token.length>43)return;if(action==='password_recovery'){$('[data-recovery-consume] [name=token]').value=token;$('[data-recovery]').open=true;setOpen(true)}else if(['owner_invitation','membership_invitation'].includes(action)){invitationKind=action;$('[data-accept-invitation] [name=token]').value=token;$('[data-invitation]').open=true;setOpen(true)}if(action==='password_recovery'||['owner_invitation','membership_invitation'].includes(action))history.replaceState(null,'',location.pathname+location.search)}
   applyMailAction();
   function renderMfaQr(uri){const canvas=$('[data-mfa-qr]'),context=canvas?.getContext('2d'),encoder=window.RotaMotoQRCode;if(!canvas||!context||typeof encoder!=='function')throw new Error('QR local indisponível. Use a chave manual.');const code=new encoder(0,window.RotaMotoQRErrorCorrectLevel?.M??0);code.addData(uri);code.make();const modules=code.getModuleCount(),scale=Math.floor(canvas.width/(modules+8)),offset=Math.floor((canvas.width-modules*scale)/2);context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.fillStyle='#111';for(let row=0;row<modules;row++)for(let column=0;column<modules;column++)if(code.isDark(row,column))context.fillRect(offset+column*scale,offset+row*scale,scale,scale)}
@@ -650,7 +686,6 @@
   $('[data-mfa-confirm]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||form.dataset.saving==='true')return;form.dataset.saving='true';setBusy(form,true);try{const result=await request('/identity/mfa/enrollment/confirm',{method:'POST',body:JSON.stringify({code:form.elements.code.value})});if(!Array.isArray(result?.recoveryCodes)||result.recoveryCodes.some(code=>typeof code!=='string'||!code))throw Object.assign(new Error(),{code:'INVALID_RESPONSE'});invalidateSessionReads();clearMfaEnrollment();form.hidden=true;$('[data-recovery-code-list]').textContent=result.recoveryCodes.join('\n');$('[data-recovery-codes]').hidden=false;showRecoveryCodesAfterEnrollment=true;await restore();setAccountMfaView('codes');openAccountPanel('recovery-codes',{force:true,source:accountDialogReturnFocus});$('[data-mfa-status]').textContent='Verificação em duas etapas confirmada. Guarde os novos códigos; eles não poderão ser consultados novamente.'}catch(error){form.elements.code.value='';$('[data-mfa-error]').textContent=message(error)}finally{delete form.dataset.saving;setBusy(form,false)}});
   $('[data-recovery-codes-dismiss]').addEventListener('click',()=>{$('[data-recovery-code-list]').textContent='';$('[data-recovery-codes]').hidden=true;if(showRecoveryCodesAfterEnrollment){showRecoveryCodesAfterEnrollment=false;closeAccountDialog(true);accountPage.classList.remove('rm-mfa-only');if(accountPage.parentElement===panel){host.append(accountPage);accountPage.hidden=true;setOpen(false)}void syncAfterAuthentication()}else closeAccountDialog(true)});
   $('[data-password-change]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(form.dataset.saving==='true')return;const newPassword=form.elements.newPassword.value,confirmation=form.elements.confirmPassword;confirmation.setCustomValidity(confirmation.value===newPassword?'':'As duas novas senhas precisam ser iguais.');if(!form.reportValidity())return;confirmation.setCustomValidity('');form.dataset.saving='true';setBusy(form,true);const feedback=$('[data-password-change-status]');feedback.textContent='';try{const result=await request('/identity/password/change',{method:'POST',body:JSON.stringify({currentPassword:form.elements.currentPassword.value,newPassword})});if(result?.changed!==true)throw Object.assign(new Error(),{code:'INVALID_RESPONSE'});form.reset();feedback.textContent='Senha atualizada. As outras sessões foram encerradas.'}catch(error){feedback.textContent=message(error)}finally{delete form.dataset.saving;setBusy(form,false)}});
-  $('[data-login] [name=companyId]').value = hintedCompany();
   $('.rm-account-trigger').addEventListener('click', event => { if(current&&!mfaLocked&&!driverLinkRequired){openAccountPageOverlay(event.currentTarget);return;} setOpen(panel.hidden); });
   $('[data-close]').addEventListener('click', () => { if (current || offlineMode) setOpen(false); });
   $('[data-login]').addEventListener('submit', async event => {
@@ -659,13 +694,19 @@
     working = true; setBusy(form, true); $('[data-login-error]').textContent = ''; setStatus('Autenticando…');
     const data = new FormData(form); const password = data.get('password');
     try {
-      const body = { email: String(data.get('email')).trim(), password: String(password), ...(data.get('companyId') ? { companyId: String(data.get('companyId')).trim() } : {}), ...(data.get('mfaCode') ? { mfaCode: String(data.get('mfaCode')).trim() } : {}) };
+      const body = { email: String(data.get('email')).trim(), password: String(password), ...(data.get('mfaCode') ? { mfaCode: String(data.get('mfaCode')).trim() } : {}) };
       const result = await request('/identity/login', { method: 'POST', body: JSON.stringify(body) });
       invalidateSessionReads();
       csrf = result.csrfToken; form.elements.password.value = ''; form.elements.mfaCode.value = ''; $('[data-mfa-label]').hidden = true;
+      if (!result.mfaEnrollmentRequired && Array.isArray(result.companies) && result.companies.length &&
+          (result.companies.length > 1 || result.platformAdmin === true)) {
+        pendingLoginCompanyId = result.companyId; pendingLoginPlatformAdmin = result.platformAdmin === true;
+        presentLoginContext(result.companies, pendingLoginPlatformAdmin); return;
+      }
+      platformAdminContext = false; pendingLoginCompanyId = result.companyId || ''; pendingLoginPlatformAdmin = false;
       const session = await restore();
       if (!session) throw Object.assign(new Error(), { code: 'UNAUTHENTICATED' });
-      if(session.mfaEnrollmentRequired){setOpen(true);$('[data-mfa-start]').focus()}else{await syncAfterAuthentication();setOpen(false)}
+      if(session.mfaEnrollmentRequired){setOpen(true);$('[data-mfa-start]').focus()}else if(session.platformAdmin){platformAdminContext=true;showSession(session);$('[data-platform-admin-context]').hidden=false;setStatus('Contexto administrativo global · operação empresarial não selecionada');setOpen(true)}else{await syncAfterAuthentication();setOpen(false)}
     } catch (error) { if (error.code === 'MFA_REQUIRED') { $('[data-mfa-label]').hidden = false; form.elements.mfaCode.focus(); } else { form.elements.password.value = ''; form.elements.mfaCode.value = ''; $('[data-mfa-label]').hidden = true; } $('[data-login-error]').textContent = message(error); setStatus('Não foi possível autenticar'); }
     finally { working = false; setBusy(form, false); }
   });
@@ -706,7 +747,7 @@
     event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
     setBusy(form, true); const password = form.elements.password.value;
     try { const result = await request(invitationKind==='owner_invitation'?'/identity/invitations/accept':'/identity/membership-invitations/accept', { method: 'POST', body: JSON.stringify({ token: form.elements.token.value.trim(), password }) });
-      form.reset(); try { localStorage.setItem('rotaMoto.activeCompanyHint', result.companyId); } catch (_) {} $('[data-invitation-result]').textContent = 'Convite aceito. Agora entre com seu email e senha.'; $('[data-login] [name=companyId]').value = result.companyId; }
+      form.reset(); $('[data-invitation-result]').textContent = 'Convite aceito. Agora entre com seu email e senha.'; }
     catch (error) { form.elements.password.value = ''; $('[data-invitation-result]').textContent = message(error); }
     finally { setBusy(form, false); }
   });
