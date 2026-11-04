@@ -552,7 +552,9 @@
     $('[data-driver-link-required]').hidden = !driverLinkRequired;
     const appRoot = applicationRoot();
     const accountPageModal = Boolean(accountPageOverlayOpen && session && !mfaLocked && !driverLinkRequired);
-    if (appRoot) { appRoot.inert = mfaLocked || driverLinkRequired || accountPageModal || (!session && !offlineMode); appRoot.setAttribute('aria-hidden', String(mfaLocked || driverLinkRequired || accountPageModal || (!session && !offlineMode))); }
+    const appReady = appKind !== 'motoboy' || window.RotaMotoAppReady === true;
+    const appAuthorized = Boolean(session && !mfaLocked && !driverLinkRequired && appReady);
+    if (appRoot) { appRoot.hidden = !appAuthorized; appRoot.inert = !appAuthorized || accountPageModal; appRoot.setAttribute('aria-hidden', String(!appAuthorized || accountPageModal)); }
     document.body.dataset.mfaLocked = String(mfaLocked);
     document.body.dataset.driverLinkRequired = String(driverLinkRequired);
     host.dataset.mfaLocked = String(mfaLocked);
@@ -593,6 +595,11 @@
       setStatus(offlineMode ? 'Sem conta do servidor · dados deste aparelho' : navigator.onLine === false ? 'Sem conexão · usando dados deste aparelho' : 'Entre para acessar sua conta.');
     }
   }
+  window.addEventListener('rotamoto:app-ready', event => {
+    if (event.detail?.ok === false) { setStatus('Sessão ativa · não foi possível isolar os dados locais'); return; }
+    if (current && !mfaLocked && !driverLinkRequired) showSession(current);
+  });
+  window.addEventListener('rotamoto:auth-revoked', () => { if (appKind === 'motoboy') window.RotaMotoAppReady = false; });
   function expireSession() {
     if (!current) return;
     csrf = null; current = null; offlineMode = false; writeLocalMode(false);
