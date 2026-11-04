@@ -15,6 +15,8 @@ assert.match(source, /data-login-context[\s\S]*Onde deseja continuar\?[\s\S]*pla
   'multi-company and global-admin accounts receive a post-authentication context chooser');
 assert.match(source, /código \$\{shortCodes\[index\]\.slice\(-codeLength\)\}/u,
   'duplicate company names have a distinguishable, user-facing short code');
+assert.match(source, /error\.status === 400 && error\.code === 'INVALID_INPUT' && !String\(data\.get\('mfaCode'\) \|\| ''\)\.trim\(\)[\s\S]*?Este servidor ainda não oferece login sem código da empresa/u,
+  'a legacy API contract is distinguished from credential and MFA failures');
 assert.doesNotMatch(source, /hintedCompany\(\)|data-login\] \[name=companyId\]|localStorage\.getItem\(['"]rotaMoto\.activeCompanyHint/u,
   'Motoboy login never trusts a company hint persisted in the browser');
 assert.doesNotMatch(appSource, /closeMoreMenu/u, 'Escape handling does not call a navigation menu that does not exist in Motoboy');
