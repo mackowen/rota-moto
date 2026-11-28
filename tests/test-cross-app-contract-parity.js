@@ -82,7 +82,8 @@ const siblingDocs = fs.readFileSync(path.join(siblingRoot, 'CONTRACT.md'), 'utf8
 
 const sharedDocs = [currentDocs, siblingDocs];
 const requiredSections = ['## Princípios', '## Identidade', '## Entidades', '## Estados de Delivery', '## Propriedade',
-  '## Sincronização', '## Exclusão', '## Compatibilidade', '## Autoridade de escrita e leitura'];
+  '## Sincronização', '## Exclusão', '## Compatibilidade', '## Autoridade de escrita e leitura',
+  '## Configuração canônica da empresa e cobrança'];
 const requiredClauses = ['protocol=\'rotamoto-sync\'', 'protocolVersion=1', 'schemaVersion=1', 'packetId', 'eventId',
   'baseVersion', 'canonicalVersion', 'operationResults', 'outbox', 'inbox', 'tombstones'];
 for (const [index, docs] of sharedDocs.entries()) {
@@ -107,6 +108,10 @@ assert.deepEqual(plain(current.RETURN_EVENT_TYPES), plain(sibling.RETURN_EVENT_T
 assert.deepEqual(plain(current.WRITE_AUTHORITY), plain(sibling.WRITE_AUTHORITY), 'ownership/authorities devem coincidir');
 assert.deepEqual(plain(current.SYNC_ACK), plain(sibling.SYNC_ACK), 'vocabulário de ACK deve coincidir');
 assert.deepEqual(plain(current.ENTITY_SCHEMAS), plain(sibling.ENTITY_SCHEMAS), 'required fields e tipos compartilhados devem coincidir');
+for (const contract of [current, sibling]) {
+  assert.equal(contract.normalizeDeliveryStatus('EM ROTA', 'restaurante'), 'OUT_FOR_DELIVERY',
+    'o alias legado com espaço precisa ser canônico nos dois aplicativos');
+}
 assert.deepEqual(sortedKeys(current.ENTITY_SCHEMAS), ['Company', 'Delivery', 'DeliveryEvent', 'DeliveryProof', 'Driver', 'Earning', 'LocationPoint', 'Order', 'Route'].sort());
 assert.deepEqual(sortedKeys(current.STATUS), ['ACCEPTED', 'ARRIVED', 'ASSIGNED', 'CANCELLED', 'CREATED', 'DELIVERED', 'FAILED', 'OUT_FOR_DELIVERY', 'PICKED_UP', 'REDELIVERY', 'RETURNED'].sort());
 assert.equal(current.WRITE_AUTHORITY.Company, 'server', 'Company é server-owned e não é schema gravável pelo cliente');
